@@ -195,6 +195,7 @@ the exact commit messages and references from the release they describe.
 - [An unknown format, from sample files](re-struct.md)
 - [Reconstruction coverage](reconstruction-coverage.md)
 - [Ren'Py games](renpy.md)
+- [Rust target](rust.md)
 - [Reverse-engineering tool integrations](reverse-engineering-tools.md)
 - [Rust binary dependency metadata](rust-binaries.md)
 - [U-Boot legacy uImage containers](uimage.md)

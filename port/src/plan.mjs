@@ -634,7 +634,9 @@ export async function portVerify({ planId } = {}) {
       // Dormant logic: names exist but do nothing, or nothing calls them, or errors were silenced.
       const srcLang = languageOf(u.source);
       const srcText = srcLang && CODE_LANGUAGES.has(srcLang) ? await fs.readFile(path.join(plan.source, u.source), 'utf8').catch(() => null) : null;
-      const findings = dormantFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target), lifecycleGroups: LIFECYCLE_EQUIV });
+      const findings = dormantFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target), lifecycleGroups: LIFECYCLE_EQUIV })
+        // A public Rust function is an API: another module or the binary may call it.
+        .filter(f => !(plan.to === 'rust' && f.kind === 'unwired' && new RegExp(`\\bpub\\s+(?:async\\s+)?fn\\s+${f.name}\\b`).test(texts.join('\n'))));
       if (findings.length) { dormantTotal += findings.length; warnings.push({ unit: u.id, source: u.source, issue: 'dormant logic: empty or thin bodies, functions the source called but the port never does, added suppressions', findings: findings.slice(0, 40) }); }
       // Behaviour parity: Rust has its own checks; the engine tables do not know Rust names.
       const behaviour = plan.to === 'rust'

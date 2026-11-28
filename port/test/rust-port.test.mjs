@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { tempDir } from './helpers.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -12,7 +13,8 @@ process.env.REVERSEPORT_HOME = path.join(dir, 'home');
 const { callTool } = await import('../src/tools.mjs');
 
 const CANNED = {
-  'Engine/Math.cpp': `pub struct Vec3 { pub x: f32, pub y: f32, pub z: f32 }
+  'Engine/Math.cpp': `#[derive(Clone, Copy)]
+pub struct Vec3 { pub x: f32, pub y: f32, pub z: f32 }
 
 pub fn add(a: Vec3, b: Vec3) -> Vec3 { Vec3 { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
 pub fn length(v: Vec3) -> f32 { (v.x * v.x + v.y * v.y + v.z * v.z).sqrt() }
@@ -88,6 +90,11 @@ test('a full rust port passes verify and keeps the module tree compiling', async
 
   const built = await fs.readFile(path.join(result.output, 'src/game/player.rs'), 'utf8');
   assert.match(built, /pub fn take_damage/);
+
+  if (spawnSync('cargo', ['--version'], { stdio: 'ignore' }).status === 0) {
+    const r = spawnSync('cargo', ['check', '--quiet'], { cwd: result.output, encoding: 'utf8', timeout: 120000 });
+    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  }
 });
 
 test('a hollow rust port fails verify', async () => {

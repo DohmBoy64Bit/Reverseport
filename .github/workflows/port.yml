@@ -32,6 +32,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
+      - uses: dtolnay/rust-toolchain@stable
       - name: Front door works without an install
         shell: bash
         run: |

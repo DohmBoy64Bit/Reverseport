@@ -1,0 +1,93 @@
+{
+  "status": {
+    "name": "rust-mini",
+    "from": "cpp",
+    "to": "rust",
+    "source": "<fixtures>\\rust-mini",
+    "map": "cpp->rust",
+    "rustTrack": "std",
+    "units": 9,
+    "byKind": {
+      "asset": 1,
+      "script": 8
+    },
+    "byStatus": {
+      "done": 7,
+      "skipped": 2
+    },
+    "byAction": {
+      "copy": 1,
+      "merge": 2,
+      "translate": 6
+    },
+    "risky": [],
+    "nextUnit": null,
+    "howTo": "Work unit by unit: port_unit {planId} → write the port → port_write {planId, unit, files|content|copy}. Scenes: port_scene {planId, unit}. Assets: port_write {planId, unit, copy:true} or port_copy_assets. Finish with port_verify.",
+    "progress": {
+      "done": 7,
+      "skipped": 2,
+      "partial": 0,
+      "pending": 0,
+      "total": 9,
+      "percent": 100
+    },
+    "recent": [
+      {
+        "event": "scaffold"
+      },
+      {
+        "event": "write",
+        "unit": "u003",
+        "status": "done"
+      },
+      {
+        "event": "write",
+        "unit": "u005",
+        "status": "done"
+      },
+      {
+        "event": "write",
+        "unit": "u006",
+        "status": "done"
+      },
+      {
+        "event": "write",
+        "unit": "u007",
+        "status": "done"
+      },
+      {
+        "event": "write",
+        "unit": "u008",
+        "status": "done"
+      },
+      {
+        "event": "write",
+        "unit": "u009",
+        "status": "done"
+      },
+      {
+        "event": "copy-assets",
+        "copied": 1
+      }
+    ],
+    "partial": []
+  },
+  "verify": {
+    "passed": true,
+    "progress": {
+      "done": 7,
+      "skipped": 2,
+      "partial": 0,
+      "pending": 0,
+      "total": 9,
+      "percent": 100
+    },
+    "errors": [],
+    "warnings": [],
+    "portMarkers": 0,
+    "leftovers": 0,
+    "missingSymbols": 0,
+    "dormant": 0,
+    "behaviour": 0
+  }
+}

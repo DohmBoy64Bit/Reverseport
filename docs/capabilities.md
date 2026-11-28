@@ -75,4 +75,5 @@ How far each reader was tested:
 | Unity → **Godot**     | agent (GDScript), with API map   | automatic → `.tscn`                          | Z-mirror    | project.godot                      |
 | Unity → **Unreal**    | agent, with API map              | —                                            | axes + ×100 | .uproject, module                  |
 | RPG Maker → **Godot** | events run by an interpreter     | maps drawn from the tilesets                 | —           | Godot 4 project, database autoload |
+| any → **Rust**        | agent, with `cpp-rust`/`godot-rust` maps | rebuild specs (neutral JSON)         | unchanged   | Cargo project, module tree         |
 | any → **language**    | agent                            | —                                            | —           | —                                  |
