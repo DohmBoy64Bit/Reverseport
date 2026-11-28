@@ -47,3 +47,10 @@ test('a header merges into its implementation unit', async () => {
   assert.deepEqual(impl.relatedSources, ['Game/Player.h']);
   assert.equal(plan.units.filter(u => u.target === 'src/game/player.rs' && u.action !== 'merge').length, 1);
 });
+
+test('header-heavy projects still reach the cpp->rust map', async () => {
+  const { plan } = await planFor('rust-headers');
+  assert.equal(plan.from, 'cpp');
+  assert.equal(plan.sourceLanguage, 'c-header');
+  assert.equal(plan.map, 'cpp->rust');
+});

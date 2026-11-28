@@ -20,6 +20,7 @@ import { parityFindings } from './trace.mjs';
 import { draftFile, draftSummary, draftTool, DRAFT_TARGETS } from './draft.mjs';
 import { readUnityAnimation, clipToTres, controllerToGd, snake as animSnake } from './unity-anim.mjs';
 import { normRustTrack, rustTargetPath, rustModuleName, rustSourceLanguage } from './rust.mjs';
+import { rustScaffold } from './rust-scaffold.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = ['godot', 'godot-csharp', 'unity', 'unreal', 'threejs'];
@@ -274,6 +275,7 @@ async function writeScaffold(plan) {
   if (mainUnit && plan.to === 'threejs') mainScene = { fn: sceneFunctionName(mainUnit.source), path: `./${path.posix.relative('src', mainUnit.target).replace(/\.ts$/, '')}` };
   if (mainUnit && (plan.to === 'godot' || plan.to === 'godot-csharp')) mainScene = `res://${mainUnit.target}`;
   const files = scaffold(plan.to, { name: plan.name, godotVersion: plan.godotVersion, unrealVersion: plan.unrealVersion, mainScene });
+  if (plan.to === 'rust') Object.assign(files, rustScaffold(plan));
   if (plan.to === 'unity' && plan.units.some(u => u.kind === 'scene')) files['Assets/Editor/ReversePortSceneBuilder.cs'] = await fs.readFile(path.join(ROOT, 'templates', 'unity', 'ReversePortSceneBuilder.cs'), 'utf8');
   const written = [];
   for (const [rel, content] of Object.entries(files)) {
