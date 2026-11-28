@@ -12,17 +12,15 @@ Upstream is MIT; this fork keeps the copyright and the REA notice.
   checked, the trace harness wires into a Bevy schedule.
 - **wgpu track** (planned): a winit/wgpu scaffold, WGSL shader drafts and a fixed-step
   loop.
-- **Progress dashboard** (planned): a static dashboard generated from port plans and
-  published to GitHub Pages.
-- **Verification** (this fork): full-report golden tests, negative fixtures and a real
-  `cargo check` gate.
+- **Progress dashboard.** `reverseport dashboard` reads port plans and writes a static site with a unit rail, plan table and per-plan unit table. The Pages workflow publishes it under `site/dashboard/` whenever `ports/**` changes.
+- **Verification** (this fork): full-report golden tests, negative fixtures and a real `cargo check` gate.
 
 ## Roadmap
 
-1. Phase F: preservation policy (this fork's scope).
-2. Phase A + E: Rust target and its verification suite.
-3. Phase D: dashboard and GitHub Pages publishing.
-4. Phase B: Bevy track.
+1. Phase F: preservation policy (done).
+2. Phase A + E: Rust target and its verification suite (done).
+3. Phase D: dashboard and GitHub Pages publishing (done).
+4. Phase B: Bevy track (next).
 5. Phase C: wgpu track.
 
 ## What stays upstream

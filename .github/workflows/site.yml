@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "ports/**"
       - ".github/workflows/site.yml"
   workflow_dispatch:
 
@@ -39,6 +40,8 @@ jobs:
           for file in site/index.html site/og.png site/favicon.svg; do
             test -s "$file" || { echo "::error file=$file::Missing $file"; exit 1; }
           done
+      - name: Build the progress dashboard
+        run: node bin/reverseport.mjs dashboard --plans ports --out site/dashboard --public
       - name: Configure Pages
         uses: actions/configure-pages@v5
       - name: Upload the site

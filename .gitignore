@@ -80,3 +80,5 @@ website/.i18n-*/
 
 # claude plugin eval output
 evals/results/
+
+site/dashboard/

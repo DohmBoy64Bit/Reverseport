@@ -121,6 +121,7 @@ Porting
   copy-assets <planId>       copy all asset units
   status [planId]            progress (no id: all plans)
   verify <planId>            parity, leftovers, markers
+  dashboard [--plans <dir>] [--out <dir>] [--public] [--serve] [--port n]   static progress site
   upgrade <path>             Godot 3 → Godot 4: converted copy of a whole project
   shader <file> <to>         port a shader to another engine (first draft, PORT: markers)
   trace <action> <engine>    per-tick trace logger + comparer to prove behaviour parity
@@ -203,6 +204,21 @@ export async function main(argv = process.argv.slice(2)) {
   if (cmd === 'serve') { const { start } = await import('./server.mjs'); const s = await start(); console.log(`ReversePort ${VERSION} — http://127.0.0.1:${s.address().port}/api/agent/tools`); return null; }
   if (cmd === 'mcp') { await import('./mcp.mjs'); return null; }
   if (cmd === 'port') return main(rest.length ? rest : ['help']); // `reverseport port <command>` reaches this file as-is
+  if (cmd === 'dashboard') {
+    const { buildDashboard, serveDashboard } = await import('./src/dashboard.mjs');
+    const flag = (n, d) => { const i = rest.indexOf(n); return i >= 0 && rest[i + 1] && !rest[i + 1].startsWith('--') ? rest[i + 1] : d; };
+    try {
+      const r = await buildDashboard({ plans: flag('--plans'), out: flag('--out'), public: rest.includes('--public') });
+      if (rest.includes('--serve')) {
+        const port = Number(flag('--port', 4173));
+        await serveDashboard(r.out, { port });
+        process.stdout.write(`ReversePort dashboard — http://127.0.0.1:${port}/\n`);
+        return null;
+      }
+      print(r);
+      return 0;
+    } catch (e) { return printError(e); }
+  }
   const name = ALIASES[cmd] ?? cmd;
   if (!tools.some(t => t.name === name) && name !== 'run_batch' && name !== 'set_tool_profile') {
     const { knownEngineToolNames } = await import('./src/relay.mjs');
