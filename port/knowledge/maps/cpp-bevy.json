@@ -1,0 +1,24 @@
+{
+  "from": "cpp",
+  "to": "bevy",
+  "title": "C/C++ → Bevy",
+  "conventions": [
+    "Own the game loop in Bevy: fixed simulation in FixedUpdate, presentation in Update, startup in Startup.",
+    "A class with state becomes a component; a function that touches that state becomes a system querying it.",
+    "Do not keep a global registry of objects; spawn entities and query them.",
+    "Vectors and transforms are in meters and Y-up; Bevy's Transform uses Vec3.",
+    "Assets load through AssetServer once, then clone the Handle.",
+    "Randomness: use a seeded RNG resource (rand_chacha or bevy_rand), not thread_rng, when runs must repeat."
+  ],
+  "entries": [
+    { "id": "vector", "topic": "math", "from": "std::vector<T> / dynamic array", "to": "Vec<T> or entities with a component", "pattern": "std::vector\\s*<", "leftover": "std::vector" },
+    { "id": "game-loop", "topic": "lifecycle", "from": "while (running) { update(); render(); }", "to": "App::new().add_plugins(DefaultPlugins).add_systems(Update, update).run()", "pattern": "\\bwhile\\s*\\([^)]*(running|quit|alive)" },
+    { "id": "update", "topic": "lifecycle", "from": "void Update(float dt)", "to": "fn update(time: Res<Time>) in Update", "pattern": "\\bvoid\\s+Update\\s*\\(" },
+    { "id": "fixed-update", "topic": "lifecycle", "from": "fixed timestep loop", "to": "add_systems(FixedUpdate, step); configure Time<Fixed>", "pattern": "\\b(fixed|physics)[_ ]?(step|update|tick)" },
+    { "id": "entity", "topic": "scene", "from": "class CEnemy { ... } + container", "to": "#[derive(Component)] struct Enemy; commands.spawn((Enemy, Transform::default()))", "pattern": "\\bclass\\s+C?[A-Z]\\w*" },
+    { "id": "find", "topic": "scene", "from": "FindObject / global list", "to": "Query<(&Transform, &Enemy)>", "pattern": "\\bFind(Object|Actor|Entity)|\\bstd::find\\(" },
+    { "id": "new", "topic": "ownership", "from": "new T(...) / delete", "to": "commands.spawn(...) / commands.entity(e).despawn(); Rust owns memory", "pattern": "\\bnew\\s+[A-Za-z_]", "leftover": "\\bnew\\s+[A-Z][\\w:]*\\s*\\(" },
+    { "id": "printf", "topic": "debug", "from": "printf / std::cout", "to": "info! / debug! / warn!", "pattern": "\\bprintf\\s*\\(|std::cout", "leftover": "\\bprintf\\s*\\(" },
+    { "id": "rand", "topic": "random", "from": "rand() / srand()", "to": "a seeded RNG resource; same seed in both builds", "pattern": "\\b(s?rand)\\s*\\(", "leftover": "\\bs?rand\\s*\\(\\s*\\)" }
+  ]
+}

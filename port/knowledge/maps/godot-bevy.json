@@ -1,0 +1,28 @@
+{
+  "from": "godot",
+  "to": "bevy",
+  "title": "Godot 4 (GDScript) → Bevy",
+  "conventions": [
+    "Bevy is ECS-first: a Godot node becomes a component bundle on an entity, and its script becomes a system that queries those components.",
+    "Use FixedUpdate for _physics_process and Update for _process; do not move physics work into Update.",
+    "Signals become events: define an Event type, write it with EventWriter, read it with EventReader.",
+    "Node paths become Entity ids or relationships (ChildOf); do not resolve paths at runtime.",
+    "Godot meters and Y-up match Bevy; keep the numbers.",
+    "Assets load once through AssetServer and are referenced by Handle<T>."
+  ],
+  "entries": [
+    { "id": "node", "topic": "scene", "from": "extends Node3D", "to": "#[derive(Component)] struct Player; spawn with Transform + Mesh3d + Player", "pattern": "^extends\\s+(Node|Node3D|Node2D|Control)\\b" },
+    { "id": "process", "topic": "lifecycle", "from": "_process(delta)", "to": "fn update(time: Res<Time>, ...) added to Update", "pattern": "\\bfunc\\s+_process\\b" },
+    { "id": "physics-process", "topic": "lifecycle", "from": "_physics_process(delta)", "to": "fn fixed_update(time: Res<FixedTime>, ...) added to FixedUpdate", "pattern": "\\bfunc\\s+_physics_process\\b" },
+    { "id": "ready", "topic": "lifecycle", "from": "_ready()", "to": "a Startup system, or an observer on Add", "pattern": "\\bfunc\\s+_ready\\b" },
+    { "id": "signal", "topic": "events", "from": "signal / emit / connect", "to": "#[derive(Event)] struct X; EventWriter<X> / EventReader<X>", "pattern": "^signal\\s|\\.emit\\(|\\.connect\\(" },
+    { "id": "node-path", "topic": "scene", "from": "$Path / get_node(\"Path\")", "to": "Query<&Transform, With<Marker>> or a stored Entity", "pattern": "get_node\\(|\\$[A-Za-z\"%]", "leftover": "\\bget_node\\(" },
+    { "id": "preload", "topic": "assets", "from": "preload(\"res://x\")", "to": "asset_server.load(\"x.glb\") once; keep Handle<Scene>", "pattern": "\\b(preload|load)\\s*\\(" },
+    { "id": "instantiate", "topic": "scene", "from": "scene.instantiate() + add_child()", "to": "commands.spawn(SceneRoot(handle)) or commands.spawn((Transform, ...))", "pattern": "\\.instantiate\\(|add_child\\(" },
+    { "id": "queue-free", "topic": "scene", "from": "queue_free()", "to": "commands.entity(entity).despawn()", "pattern": "\\bqueue_free\\(", "leftover": "\\bqueue_free\\(" },
+    { "id": "timer", "topic": "time", "from": "await get_tree().create_timer(t).timeout", "to": "a Timer component decremented in Update, or bevy_tweening", "pattern": "create_timer\\(" },
+    { "id": "input", "topic": "input", "from": "Input.is_action_pressed(\"x\")", "to": "Res<ButtonInput<KeyCode>> / <MouseButton> / <GamepadButton>", "pattern": "Input\\.(is_action|get_axis|get_vector)" },
+    { "id": "camera", "topic": "render", "from": "Camera3D", "to": "Camera3d + Transform", "pattern": "Camera3D" },
+    { "id": "engine-namespace", "topic": "structure", "from": "Godot types and the godot:: namespace", "to": "Bevy components and systems; no godot:: import", "leftover": "\\bgodot::|\\b(Node3D|Node2D|CharacterBody3D|RigidBody3D)\\b" }
+  ]
+}

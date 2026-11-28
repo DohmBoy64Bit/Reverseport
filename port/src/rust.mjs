@@ -6,14 +6,77 @@ import { closest } from './agent.mjs';
 
 export const RUST_EDITION = '2024';
 
-/** Tracks differ in crate dependencies, starter main and (later) scene/API mapping. */
+/** Tracks differ in crate dependencies, starter main and scene handling. */
 export const RUST_TRACKS = {
   std: {
     id: 'std',
     title: 'Rust standard library',
     edition: RUST_EDITION,
     crateDependencies: {},
+    sceneTarget: 'notes',
     mainTemplate: 'fn main() {}\n',
+  },
+  bevy: {
+    id: 'bevy',
+    title: 'Bevy',
+    edition: RUST_EDITION,
+    crateDependencies: { bevy: '0.17' },
+    sceneTarget: 'src',
+    mainTemplate: `use bevy::prelude::*;
+
+fn main() {
+    App::new()
+        .add_plugins(DefaultPlugins)
+        .run();
+}
+`,
+  },
+  wgpu: {
+    id: 'wgpu',
+    title: 'wgpu + winit',
+    edition: RUST_EDITION,
+    crateDependencies: { wgpu: '27', winit: '0.30', pollster: '0.4', bytemuck: '1', env_logger: '0.11' },
+    sceneTarget: 'src',
+    mainTemplate: `use winit::application::ApplicationHandler;
+use winit::event::WindowEvent;
+use winit::event_loop::{ActiveEventLoop, EventLoop};
+use winit::window::{Window, WindowId};
+
+struct App {
+    window: Option<std::sync::Arc<Window>>,
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, event_loop: &ActiveEventLoop) {
+        self.window = Some(std::sync::Arc::new(
+            event_loop.create_window(Window::default_attributes()).expect("window"),
+        ));
+    }
+
+    fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if let WindowEvent::CloseRequested = event {
+            event_loop.exit();
+        }
+    }
+}
+
+fn main() {
+    let event_loop = EventLoop::new().expect("event loop");
+    let mut app = App { window: None };
+    event_loop.run_app(&mut app).expect("run");
+}
+`,
+    extraFiles: {
+      'src/gfx.rs': `// ReversePort scaffold for the wgpu surface. Replace the placeholder with the
+// adapter, device and surface setup; keep the surface configured on resize.
+//   let instance = wgpu::Instance::default();
+//   let surface = instance.create_surface(window.clone())?;
+//   let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))?;
+//   let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))?;
+//   surface.configure(&device, &wgpu::SurfaceConfiguration { .. });
+pub fn placeholder() {}
+`,
+    },
   },
 };
 
@@ -94,6 +157,7 @@ export function rustTargetPath(rel, kind, ctx = {}) {
   }
   if (kind === 'scene') {
     const d = stripPrefix(dir, /^(Scenes|Prefabs)(\/|$)/);
+    if (ctx.rustTrack === 'bevy' || ctx.rustTrack === 'wgpu') return join('src', 'scenes', d.split('/').filter(Boolean).map(rustModuleName).join('/'), `${rustModuleName(base)}.rs`);
     return join('ReversePort', 'Scenes', d, `${base}.scene.json`);
   }
   if (kind === 'config' || kind === 'animation') return join('ReversePort', 'Notes', `${path.posix.basename(p)}.md`);

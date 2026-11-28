@@ -33,8 +33,9 @@ Rust layout rules:
 - module names are snake_case; keywords (`type`, `mod`, `match`) and `lib` get a
   trailing `_`; a leading digit gets a leading `_`;
 - assets keep their file names under `assets/`;
-- scenes are exported as neutral JSON so the tree survives until the Bevy or wgpu
-  track can consume it.
+- scenes become neutral JSON specs on the `std` track; `bevy` and `wgpu` get a
+  spawner module under `src/scenes/` (entities and transforms; geometry, materials
+  and physics stay `PORT:` notes).
 
 The scaffold is a lib + bin crate. `src/lib.rs` owns the `mod` tree and is never a
 unit target. Placeholder child files make every declared `mod` resolvable, so
@@ -99,14 +100,25 @@ is unchanged. Wire it into the fixed-step loop, not the variable frame update.
 
 `port_plan` takes `rustTrack` (default `std`):
 
-- `std` — no engine; the agent chooses the architecture.
-- `bevy` — planned. Bevy app scaffold, scene spawner modules, ECS API map.
-- `wgpu` — planned. winit/wgpu scaffold, WGSL shader drafts, fixed-step loop.
+- `std` — no engine; the agent chooses the architecture. Scenes become neutral
+  JSON specs.
+- `bevy` — a Bevy app scaffold (`App::new().add_plugins(DefaultPlugins)`), scene
+  spawner modules under `src/scenes/`, ECS API maps and system-wiring checks.
+- `wgpu` — a winit/wgpu scaffold, a `src/gfx.rs` surface placeholder, WGSL shader
+  notes and surface/device checks.
+
+`port_scene` writes the spawner: Bevy gets `commands.spawn` entities with transforms
+and parent links; wgpu gets a plain `SceneNode` tree. Neither generates meshes,
+materials or physics.
+
+Bevy and wgpu pull crates from crates.io; the Rust test suite only runs `cargo check`
+for the dependency-free `std` track.
 
 ## Limits
 
 - No automatic C++/C#/GDScript → Rust translation. `port_draft` stays GDScript → C#.
 - No encrypted packs, DRM, licence checks or anti-cheat. See
   [PRESERVATION.md](../PRESERVATION.md).
-- Scene, animation, shader and config units are rebuild notes on the `std` track.
+- Scene, animation, shader and config units are rebuild notes on the `std` track;
+  on `bevy` and `wgpu` the scene unit becomes a spawner skeleton.
 - Rust symbol extraction is regex-based; `cargo check` is the build proof.

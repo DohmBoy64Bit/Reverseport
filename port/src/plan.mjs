@@ -22,6 +22,7 @@ import { readUnityAnimation, clipToTres, controllerToGd, snake as animSnake } fr
 import { normRustTrack, rustTargetPath, rustModuleName, rustSourceLanguage } from './rust.mjs';
 import { rustScaffold } from './rust-scaffold.mjs';
 import { rustFindings } from './rust-verify.mjs';
+import { rustSceneModule } from './rust-scene.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = ['godot', 'godot-csharp', 'unity', 'unreal', 'threejs'];
@@ -72,6 +73,7 @@ function nextCallObj(plan) {
   const u = nextUnit(plan);
   if (!u) return call('port_verify', { planId: plan.id });
   if (u.kind === 'scene' || (u.kind === 'animation' && u.action === 'convert-scene')) return call('port_scene', { planId: plan.id, unit: u.id });
+  if (u.kind === 'scene') return call('port_write', { planId: plan.id, unit: u.id, content: '<scene file>' });
   if (u.kind === 'asset') return call('port_copy_assets', { planId: plan.id });
   return call('port_unit', { planId: plan.id });
 }
@@ -174,6 +176,7 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   const fromId = target === 'rust' ? rustSourceLanguage(sourceLanguage) : sourceLanguage;
   if (fromId === target) throw new RPError('INVALID_ARGUMENT', `Source and target are both ${target}.`);
   const track = target === 'rust' ? normRustTrack(rustTrack) : null;
+  const mapTarget = track && track !== 'std' ? track : target;
   const id = `${kebabCase(name ?? path.basename(src)).slice(0, 40)}-to-${target}-${crypto.randomBytes(3).toString('hex')}`;
   const earlier = [];
   for (const pid of (await fs.readdir(await plansDir()).catch(() => [])).sort()) {
@@ -187,7 +190,7 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   if (existing?.length && !existing.includes('.reverseport-port')) throw new RPError('OUTPUT_NOT_EMPTY', `${out} is not empty. Choose an empty or new folder; ReversePort never overwrites other files.`);
   await fs.mkdir(out, { recursive: true });
   const projectName = graph.engines.find(e => e.details?.name)?.details?.name ?? name ?? path.basename(src);
-  const ctx = { to: target, from: fromId, sourceRoot: detected.root, module: pascalCase(projectName) };
+  const ctx = { to: target, from: fromId, sourceRoot: detected.root, module: pascalCase(projectName), rustTrack: track, mapTarget };
   const want = include ? new RegExp(include) : null, skip = exclude ? new RegExp(exclude) : null;
   const { files } = await walk(src, { maxFiles: 60000 });
   const orderIndex = new Map(graph.order.map((f, i) => [f, i]));
@@ -202,6 +205,7 @@ export async function planPort({ source, to, output, name, include, exclude, unr
     let action = kind === 'asset' ? 'copy' : kind === 'scene' ? (['godot', 'unity', 'threejs', 'unreal', 'godot-csharp'].includes(target) ? 'convert-scene' : 'rebuild') : kind === 'animation' ? (target === 'godot' ? 'convert-scene' : 'rebuild') : kind === 'config' ? 'rebuild' : 'translate';
     if (target === 'godot-csharp' && ctx.from === 'godot' && (kind === 'resource' || (kind === 'config' && /project\.godot$/.test(f.rel)))) action = 'convert-scene';
     if (target === 'rust' && (kind === 'shader' || kind === 'resource')) action = 'rebuild';
+    if (target === 'rust' && track !== 'std' && kind === 'scene') action = 'convert-scene';
     const unit = { source: f.rel, kind, language: languageOf(f.rel), size: f.size, lines: node?.lines ?? null, target: targetPath(f.rel, kind, ctx), action, status: 'pending' };
     if (target === 'unreal' && kind === 'script') unit.extraTargets = [unit.target.replace(/\.h$/, '.cpp')];
     if (kind === 'config') unit.target = action === 'convert-scene' ? (ctx.sourceRoot ? f.rel.slice(ctx.sourceRoot.length + 1) : f.rel) : ['ReversePort', 'Notes', `${path.posix.basename(f.rel)}.md`].join('/');
@@ -242,7 +246,7 @@ export async function planPort({ source, to, output, name, include, exclude, unr
     u.dependsOn = [...new Set(deps.map(id => { const target = mergedId.get(id); return target ? idBySource.get(target) ?? id : id; }))].filter(id => id !== u.id);
     if (u.kind === 'script' && isText(await fs.readFile(path.join(src, u.source)).catch(() => Buffer.alloc(0)))) {
       const text = await fs.readFile(path.join(src, u.source), 'utf8');
-      const hits = apiHits(text, ctx.from, target);
+      const hits = apiHits(text, ctx.from, mapTarget);
       u.apiHits = hits.reduce((s, h) => s + h.count, 0);
       u.risk = (u.lines ?? 0) > 400 || u.apiHits > 25 ? 'high' : (u.lines ?? 0) > 150 || u.apiHits > 8 ? 'medium' : 'low';
     }
@@ -259,7 +263,8 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   const plan = {
     id, name: projectName, created: new Date().toISOString(), source: src, output: out, from: ctx.from, sourceLanguage, to: target, sourceRoot: detected.root, module: ctx.module,
     ...(track ? { rustTrack: track } : {}),
-    map: mapFor(ctx.from, target) ? `${normEngine(ctx.from)}->${target}` : null,
+    ...(track ? { mapTarget } : {}),
+    map: mapFor(ctx.from, mapTarget) ? `${normEngine(ctx.from)}->${mapTarget}` : null,
     engines: graph.engines.map(e => ({ id: e.id, name: e.name, version: e.version ?? null })),
     godotVersion: godotEngine?.version ?? '4.3', unrealVersion,
     entryPoints: graph.entryPoints, cycles: graph.cycles.slice(0, 20), units, log: [],
@@ -277,6 +282,14 @@ async function writeScaffold(plan) {
   if (mainUnit && (plan.to === 'godot' || plan.to === 'godot-csharp')) mainScene = `res://${mainUnit.target}`;
   const files = scaffold(plan.to, { name: plan.name, godotVersion: plan.godotVersion, unrealVersion: plan.unrealVersion, mainScene });
   if (plan.to === 'rust') Object.assign(files, rustScaffold(plan));
+  if (plan.to === 'rust' && plan.rustTrack === 'std') {
+    for (const u of plan.units.filter(x => x.kind === 'scene')) {
+      const parsed = await readScene(path.join(plan.source, u.source)).catch(() => null);
+      if (!parsed?.root) continue;
+      const engine = /\.(unity|prefab)$/i.test(u.source) ? 'unity' : 'godot';
+      files[u.target] = JSON.stringify({ format: 'reverseport-scene', engine, source: u.source, root: parsed.root }, null, 2) + '\n';
+    }
+  }
   if (plan.to === 'unity' && plan.units.some(u => u.kind === 'scene')) files['Assets/Editor/ReversePortSceneBuilder.cs'] = await fs.readFile(path.join(ROOT, 'templates', 'unity', 'ReversePortSceneBuilder.cs'), 'utf8');
   const written = [];
   for (const [rel, content] of Object.entries(files)) {
@@ -368,6 +381,27 @@ export async function portUnit({ planId, unit, full = false } = {}) {
   }
   if (u.kind === 'scene') {
     const scene = await readScene(abs).catch(e => ({ error: e.message }));
+    if (plan.to === 'rust') {
+      if (plan.rustTrack !== 'std') {
+        const c = call('port_scene', { planId, unit: u.id });
+        return {
+          ...result,
+          scene: scene.root ? { nodes: scene.nodeCount, root: scene.root.name, connections: scene.connections?.length ?? 0 } : scene,
+          note: 'port_scene writes a spawner skeleton; map meshes, materials and physics with PORT: notes.',
+          next: callText(c),
+          nextCall: c,
+        };
+      }
+      const write = call('port_write', { planId, unit: u.id, files: [{ path: u.target, content: '<scene file>' }] });
+      return {
+        ...result,
+        scene: scene.root ? { nodes: scene.nodeCount, root: scene.root.name, connections: scene.connections?.length ?? 0 } : scene,
+        sceneSpec: path.join(plan.output, u.target),
+        note: 'The neutral scene spec was written at plan time; send it with the ported unit.',
+        next: `${callText(write)} (write the scene spec)`,
+        nextCall: write,
+      };
+    }
     const c = call('port_scene', { planId, unit: u.id });
     return { ...result, scene: scene.root ? { nodes: scene.nodeCount, root: scene.root.name, connections: scene.connections?.length ?? 0 } : scene, next: callText(c), nextCall: c };
   }
@@ -387,10 +421,10 @@ export async function portUnit({ planId, unit, full = false } = {}) {
   }
   const lang = languageOf(u.source);
   if (lang && CODE_LANGUAGES.has(lang)) result.symbols = extractSymbols(text, lang);
-  result.apiHints = apiHits(text, plan.from, plan.to);
+  result.apiHints = apiHits(text, plan.from, plan.mapTarget ?? plan.to);
   if (repeat) result.conventions = `Same as the earlier units (port_map {from:"${plan.from}", to:"${plan.to}"}, or port_unit with full:true).`;
   else {
-    const map = portMapTool({ from: plan.from, to: plan.to });
+    const map = portMapTool({ from: plan.from, to: plan.mapTarget ?? plan.to });
     result.conventions = map.conventions ?? [map.note].filter(Boolean);
     result.targetEngine = ENGINES[plan.to] ? { name: ENGINES[plan.to].name, axes: ENGINES[plan.to].axes, units: ENGINES[plan.to].units, lifecycle: ENGINES[plan.to].lifecycle } : { language: plan.to };
   }
@@ -516,7 +550,7 @@ function checkTarget(plan, u, contents) {
   const all = contents.join('\n');
   const targetLang = languageOf(u.target);
   const sym = targetLang && CODE_LANGUAGES.has(targetLang) ? extractSymbols(all, targetLang) : null;
-  const left = leftovers(all, plan.from, plan.to);
+  const left = leftovers(all, plan.from, plan.mapTarget ?? plan.to);
   const todo = (all.match(/\b(PORT|TODO|FIXME)\b:?/g) ?? []).length;
   return { sym, left, todo };
 }
@@ -640,7 +674,7 @@ export async function portVerify({ planId } = {}) {
       if (findings.length) { dormantTotal += findings.length; warnings.push({ unit: u.id, source: u.source, issue: 'dormant logic: empty or thin bodies, functions the source called but the port never does, added suppressions', findings: findings.slice(0, 40) }); }
       // Behaviour parity: Rust has its own checks; the engine tables do not know Rust names.
       const behaviour = plan.to === 'rust'
-        ? rustFindings({ sourceText: srcText, targetText: texts.join('\n') })
+        ? rustFindings({ sourceText: srcText, targetText: texts.join('\n'), track: plan.rustTrack })
         : parityFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target) });
       if (behaviour.length) { behaviourTotal += behaviour.length; warnings.push({ unit: u.id, source: u.source, issue: plan.to === 'rust' ? 'Rust findings: stubs, suppressions, timing or randomness' : 'behaviour parity: timing, randomness or order differs from the source', findings: behaviour }); }
     }
@@ -748,6 +782,28 @@ export async function portScene({ planId, unit, file, to, out } = {}) {
   if (target === 'godot-csharp') return swapToCsharp(plan, u, abs, resolveRef => resolveRef);
   if (/\.(anim|controller)$/i.test(abs)) return portUnityAnimation({ plan, u, abs, target, out });
   const { engine, parsed } = await sceneTree(abs);
+  if (target === 'rust') {
+    const track = plan?.rustTrack ?? 'std';
+    const conv = track === 'bevy' ? 'bevy' : 'gltf';
+    const tree = convertTree(parsed.root, engine, conv);
+    const name = path.basename(abs).replace(/\.[^.]+$/, '');
+    const rustTrack = track === 'bevy' ? 'bevy' : 'wgpu';
+    const content = rustSceneModule(tree, { track: rustTrack, name });
+    const notes = rustTrack === 'bevy'
+      ? ['Bevy spawner skeleton: entities, transforms and parent-child links. Map meshes, materials, lights, colliders and scripts by hand; every such node carries a PORT: note.']
+      : ['wgpu scene graph skeleton: plain nodes with transforms. Build meshes, pipelines and materials from this tree; the renderer is not generated.'];
+    if (plan) {
+      const written = await writeFiles(plan, u, [{ path: u.target, content }]);
+      u.status = 'done'; u.written = written; u.finished = new Date().toISOString(); u.notes = notes.join(' ');
+      plan.log.push({ at: u.finished, event: 'scene', unit: u.id, files: written });
+      await savePlan(plan);
+      return withNext(plan, { planId: plan.id, unit: u.id, track: rustTrack, written: written.map(r => path.join(plan.output, r)), notes, progress: progress(plan) });
+    }
+    const dest = out ? path.resolve(out) : path.join(await workspaceDir('scenes'), `${snakeCase(name)}.rs`);
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.writeFile(dest, content);
+    return { file: dest, target: 'rust', track: rustTrack, notes, preview: content.slice(0, 4000) };
+  }
   const resolveFromPlan = (srcRef, kindWanted) => {
     if (!plan || !srcRef) return null;
     let rel = srcRef;

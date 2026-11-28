@@ -13,7 +13,7 @@ const INSTANT_RE = /\bInstant::now\s*\(|\.elapsed\s*\(\s*\)/g;
 const count = (text, re) => (String(text ?? '').match(re) ?? []).length;
 
 /** Findings for one Rust unit. Same shape as dormantFindings. */
-export function rustFindings({ sourceText = '', targetText = '' } = {}) {
+export function rustFindings({ sourceText = '', targetText = '', track = 'std' } = {}) {
   const src = String(sourceText ?? '');
   const dst = String(targetText ?? '');
   const out = [];
@@ -32,6 +32,20 @@ export function rustFindings({ sourceText = '', targetText = '' } = {}) {
   const srcDelta = count(src, DELTA_RE) > 0 && count(src, MOTION_RE) > 0;
   const dstDelta = count(dst, DELTA_RE) > 0;
   if (srcDelta && !dstDelta && count(dst, INSTANT_RE)) out.push({ kind: 'delta-dropped', detail: 'the source scaled motion by delta; the port measures wall-clock time but has no delta parameter', fix: 'pass dt into update/fixed_update and multiply motion by it' });
+
+  if (track === 'bevy') {
+    for (const m of dst.matchAll(/\bfn\s+([a-z_][a-z0-9_]*)\s*\(([^)]*)\)/g)) {
+      const [, name, args] = m;
+      if (!/\b(Query|Res|ResMut|Commands|EventReader|EventWriter|Local|NonSend)\b/.test(args)) continue;
+      const uses = (dst.match(new RegExp(`\\b${name}\\b`, 'g')) ?? []).length;
+      if (uses < 2) out.push({ kind: 'system-unwired', name, detail: `system ${name} is defined but not added to the app`, fix: 'add it with app.add_systems(...), or remove it' });
+    }
+  }
+
+  if (track === 'wgpu') {
+    if (/\bsurface\b/i.test(dst) && !/surface\.configure\s*\(|configure\s*\(/.test(dst)) out.push({ kind: 'surface-unconfigured', detail: 'the surface is created but never configured', fix: 'call surface.configure(&device, &config) after creating the device and on resize' });
+    if (/request_adapter\s*\(/.test(dst) && !/request_device\s*\(/.test(dst)) out.push({ kind: 'device-missing', detail: 'an adapter is requested but no device is created', fix: 'call adapter.request_device(...) and keep the device and queue' });
+  }
 
   return out;
 }

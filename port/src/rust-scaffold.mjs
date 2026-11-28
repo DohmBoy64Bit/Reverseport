@@ -10,7 +10,7 @@ const posix = p => p.replace(/\\/g, '/');
 export function rustModules(units) {
   const files = new Set();
   for (const u of units) {
-    if (u.kind !== 'script') continue;
+    if (u.kind !== 'script' && !(u.kind === 'scene' && /^src\/scenes\/.*\.rs$/.test(posix(u.target ?? '')))) continue;
     const p = posix(u.target ?? '');
     if (!p.startsWith('src/') || !p.endsWith('.rs')) continue;
     if (p === 'src/main.rs' || p === 'src/lib.rs') continue;
@@ -40,6 +40,13 @@ export function rustScaffold(plan) {
   const track = RUST_TRACKS[plan.rustTrack ?? 'std'] ?? RUST_TRACKS.std;
   const units = plan.units ?? [];
   const { tops } = rustModules(units);
+  const extra = track.extraFiles ?? {};
+  for (const f of Object.keys(extra)) {
+    const m = /^src\/([^/]+)\.rs$/.exec(f);
+    if (!m) continue;
+    if (!tops.has('')) tops.set('', new Set());
+    tops.get('').add(m[1]);
+  }
   const owned = new Set(units.filter(u => u.kind === 'script' && u.target).map(u => posix(u.target)));
   const sourceOf = new Map(units.filter(u => u.kind === 'script' && u.target).map(u => [posix(u.target), u.source]));
   const files = {};
@@ -74,6 +81,8 @@ ${deps.map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join('\n')}${deps.length ?
 
   // The binary must compile before Main.cpp is ported; port_write replaces this file.
   files['src/main.rs'] = track.mainTemplate ?? 'fn main() {}\n';
+
+  for (const [f, content] of Object.entries(extra)) if (!owned.has(f)) files[f] = content;
   files['.gitignore'] = '/target\n';
   files['README.md'] = `# ${plan.name ?? 'Ported game'}
 

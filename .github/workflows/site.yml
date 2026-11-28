@@ -10,6 +10,8 @@ on:
       - "site/**"
       - "ports/**"
       - ".github/workflows/site.yml"
+  schedule:
+    - cron: "17 6 * * *"
   workflow_dispatch:
 
 permissions:

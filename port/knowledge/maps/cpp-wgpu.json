@@ -1,0 +1,24 @@
+{
+  "from": "cpp",
+  "to": "wgpu",
+  "title": "C/C++ (custom renderer) → wgpu + winit",
+  "conventions": [
+    "wgpu is a rendering API, not an engine: keep your own scene, asset and input layers.",
+    "One surface, one device, one queue; configure the surface on start and on resize.",
+    "Record one command encoder per frame; submit once and present.",
+    "Uniform data is written into buffers with bytemuck; keep the WGSL layout identical to the Rust struct.",
+    "Shaders are WGSL (or SPIR-V/GLSL via naga). Translate the shader and check it with naga.",
+    "Use a fixed-step accumulator for simulation; render with the frame delta."
+  ],
+  "entries": [
+    { "id": "device", "topic": "setup", "from": "D3D11CreateDevice / glGenBuffers", "to": "Instance → request_adapter → request_device; keep device and queue", "pattern": "\\b(D3D11CreateDevice|glGenBuffers|vkCreateDevice)\\b" },
+    { "id": "surface", "topic": "setup", "from": "swap chain / window framebuffer", "to": "instance.create_surface(window); surface.configure(&device, &config)", "pattern": "\\b(SwapChain|CreateSwapChain|glXSwapBuffers)\\b" },
+    { "id": "vertex-buffer", "topic": "buffers", "from": "ID3D11Buffer / VBO", "to": "device.create_buffer_init(&BufferInitDescriptor { contents: bytemuck::cast_slice(&verts), .. })", "pattern": "\\b(VertexBuffer|glBufferData|ID3D11Buffer)\\b" },
+    { "id": "uniform", "topic": "buffers", "from": "constant buffer / uniform block", "to": "a uniform buffer + bind group; #[repr(C)] struct matches WGSL", "pattern": "\\b(ConstantBuffer|UniformBuffer|glUniform)\\b" },
+    { "id": "texture", "topic": "textures", "from": "ID3D11Texture2D / GL texture", "to": "device.create_texture + create_texture_view + sampler", "pattern": "\\b(Texture2D|glTexImage2D|ID3D11Texture)\\b" },
+    { "id": "draw", "topic": "render", "from": "DrawIndexed / glDrawElements", "to": "render_pass.set_pipeline(...); set_vertex_buffer(...); draw_indexed(...)", "pattern": "\\b(DrawIndexed|glDrawElements|vkCmdDraw)\\b" },
+    { "id": "shader", "topic": "shaders", "from": "HLSL / GLSL shader", "to": "WGSL module + pipeline layout; translate and validate with naga", "pattern": "\\.(hlsl|glsl|vert|frag|fx)\\b" },
+    { "id": "resize", "topic": "setup", "from": "WM_SIZE / reshape", "to": "WindowEvent::Resized → surface.configure with the new size", "pattern": "\\b(WM_SIZE|Reshape|reshape)\\b" },
+    { "id": "frame", "topic": "loop", "from": "BeginFrame / EndFrame", "to": "get_current_texture, encoder, render pass, submit, present", "pattern": "\\b(BeginFrame|EndFrame|Present)\\b" }
+  ]
+}

@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { buildDashboard, serveDashboard } from '../src/dashboard.mjs';
 
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'rp-dashboard-'));
@@ -67,4 +70,12 @@ test('the local server serves the generated site on loopback', async () => {
   } finally {
     server.close();
   }
+});
+
+test('the front door exposes the dashboard command', () => {
+  const bin = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'bin', 'reverseport.mjs');
+  const out = path.join(dir, 'cli-out');
+  const r = spawnSync(process.execPath, [bin, 'dashboard', '--plans', plans, '--out', out, '--public'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(fsSync.existsSync(path.join(out, 'index.html')));
 });

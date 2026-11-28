@@ -1,0 +1,23 @@
+{
+  "from": "godot",
+  "to": "wgpu",
+  "title": "Godot 4 → wgpu + winit (own engine)",
+  "conventions": [
+    "wgpu has no scene tree, renderer or input loop: you write them. Start from the wgpu track scaffold.",
+    "Keep Godot's meters and Y-up; build a scene graph of transforms and meshes.",
+    "A Godot material becomes a pipeline + bind group + WGSL shader.",
+    "A signal becomes an event queue you drain once per fixed step.",
+    "Use a fixed-step accumulator for simulation and render with interpolation if the original did."
+  ],
+  "entries": [
+    { "id": "node", "topic": "scene", "from": "Node3D / Node2D", "to": "a struct with Transform, parent/children ids and an optional mesh", "pattern": "^extends\\s+(Node|Node3D|Node2D)\\b" },
+    { "id": "process", "topic": "lifecycle", "from": "_process(delta)", "to": "update(dt) called from the winit AboutToWait / RedrawRequested handler", "pattern": "\\bfunc\\s+_process\\b" },
+    { "id": "physics-process", "topic": "lifecycle", "from": "_physics_process(delta)", "to": "fixed_update(1/60) from an accumulator before render", "pattern": "\\bfunc\\s+_physics_process\\b" },
+    { "id": "mesh", "topic": "render", "from": "MeshInstance3D", "to": "vertex/index buffers + a pipeline per material", "pattern": "MeshInstance3D|ArrayMesh" },
+    { "id": "material", "topic": "render", "from": "StandardMaterial3D / ShaderMaterial", "to": "bind group (uniform buffer, texture, sampler) + WGSL pipeline", "pattern": "Material3D|ShaderMaterial" },
+    { "id": "camera", "topic": "render", "from": "Camera3D", "to": "a view/projection matrix uniform + camera transform", "pattern": "Camera3D" },
+    { "id": "shader", "topic": "shaders", "from": ".gdshader", "to": "WGSL module; translate uniforms and built-ins, mark leftovers PORT:", "pattern": "\\.gdshader\\b" },
+    { "id": "signal", "topic": "events", "from": "signal / connect", "to": "an event enum in a VecDeque, drained per tick", "pattern": "^signal\\s|\\.connect\\(" },
+    { "id": "engine-namespace", "topic": "structure", "from": "Godot types and the godot:: namespace", "to": "your own types; no godot:: import", "leftover": "\\bgodot::|\\b(Node3D|Node2D|CharacterBody3D)\\b" }
+  ]
+}
