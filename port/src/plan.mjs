@@ -19,6 +19,7 @@ import { dormantFindings, resumePack } from './dormant.mjs';
 import { parityFindings } from './trace.mjs';
 import { draftFile, draftSummary, draftTool, DRAFT_TARGETS } from './draft.mjs';
 import { readUnityAnimation, clipToTres, controllerToGd, snake as animSnake } from './unity-anim.mjs';
+import { normRustTrack, rustTargetPath, rustModuleName, rustSourceLanguage } from './rust.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = ['godot', 'godot-csharp', 'unity', 'unreal', 'threejs'];
@@ -98,6 +99,7 @@ function detectFrom(graph, scanEngines) {
 /** Where does a source file go in the target project? */
 function targetPath(rel, kind, ctx) {
   const { to, from } = ctx;
+  if (to === 'rust') return rustTargetPath(rel, kind, ctx) ?? path.posix.join('ReversePort', 'Notes', `${rel}.md`);
   let p = rel;
   if (ctx.sourceRoot && p.startsWith(`${ctx.sourceRoot}/`)) p = p.slice(ctx.sourceRoot.length + 1);
   if (from === 'unity') p = p.replace(/^Assets\//, '');
@@ -159,15 +161,17 @@ function kindOf(f) {
   return null;
 }
 
-export async function planPort({ source, to, output, name, include, exclude, unrealVersion = '5.5' } = {}) {
+export async function planPort({ source, to, output, name, include, exclude, unrealVersion = '5.5', rustTrack = 'std' } = {}) {
   const src = await requireDir(source, 'source project');
   const target = normEngine(to);
   if (!target) throw new RPError('INVALID_ARGUMENT', `Give the target: ${TARGETS.join(', ')} (engines) or a language (${Object.keys(LANGUAGE_TARGETS).join(', ')}).`);
   if (!TARGETS.includes(target) && !LANGUAGE_TARGETS[target]) { const near = closest(target, [...TARGETS, ...Object.keys(LANGUAGE_TARGETS)], 3); throw new RPError('INVALID_ARGUMENT', `Unknown target "${to}".${near ? ` Did you mean "${near}"?` : ''} Engines: ${TARGETS.join(', ')}; languages: ${Object.keys(LANGUAGE_TARGETS).join(', ')}.`); }
   const graph = await buildGraph(src);
-  const from = detectFrom(graph, graph.engines);
-  const fromId = from.engine ?? from.language ?? 'unknown';
+  const detected = detectFrom(graph, graph.engines);
+  const sourceLanguage = detected.engine ?? detected.language ?? 'unknown';
+  const fromId = target === 'rust' ? rustSourceLanguage(sourceLanguage) : sourceLanguage;
   if (fromId === target) throw new RPError('INVALID_ARGUMENT', `Source and target are both ${target}.`);
+  const track = target === 'rust' ? normRustTrack(rustTrack) : null;
   const id = `${kebabCase(name ?? path.basename(src)).slice(0, 40)}-to-${target}-${crypto.randomBytes(3).toString('hex')}`;
   const earlier = [];
   for (const pid of (await fs.readdir(await plansDir()).catch(() => [])).sort()) {
@@ -181,7 +185,7 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   if (existing?.length && !existing.includes('.reverseport-port')) throw new RPError('OUTPUT_NOT_EMPTY', `${out} is not empty. Choose an empty or new folder; ReversePort never overwrites other files.`);
   await fs.mkdir(out, { recursive: true });
   const projectName = graph.engines.find(e => e.details?.name)?.details?.name ?? name ?? path.basename(src);
-  const ctx = { to: target, from: from.engine ?? from.language, sourceRoot: from.root, module: pascalCase(projectName) };
+  const ctx = { to: target, from: fromId, sourceRoot: detected.root, module: pascalCase(projectName) };
   const want = include ? new RegExp(include) : null, skip = exclude ? new RegExp(exclude) : null;
   const { files } = await walk(src, { maxFiles: 60000 });
   const orderIndex = new Map(graph.order.map((f, i) => [f, i]));
@@ -189,17 +193,37 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   for (const f of files) {
     if (want && !want.test(f.rel)) continue;
     if (skip && skip.test(f.rel)) continue;
-    if (from.root && !f.rel.startsWith(`${from.root}/`) && f.rel !== from.root) continue;
+    if (detected.root && !f.rel.startsWith(`${detected.root}/`) && f.rel !== detected.root) continue;
     const kind = kindOf(f);
     if (!kind) continue;
     const node = graph.nodes.get(f.rel);
     let action = kind === 'asset' ? 'copy' : kind === 'scene' ? (['godot', 'unity', 'threejs', 'unreal', 'godot-csharp'].includes(target) ? 'convert-scene' : 'rebuild') : kind === 'animation' ? (target === 'godot' ? 'convert-scene' : 'rebuild') : kind === 'config' ? 'rebuild' : 'translate';
     if (target === 'godot-csharp' && ctx.from === 'godot' && (kind === 'resource' || (kind === 'config' && /project\.godot$/.test(f.rel)))) action = 'convert-scene';
+    if (target === 'rust' && (kind === 'shader' || kind === 'resource')) action = 'rebuild';
     const unit = { source: f.rel, kind, language: languageOf(f.rel), size: f.size, lines: node?.lines ?? null, target: targetPath(f.rel, kind, ctx), action, status: 'pending' };
     if (target === 'unreal' && kind === 'script') unit.extraTargets = [unit.target.replace(/\.h$/, '.cpp')];
     if (kind === 'config') unit.target = action === 'convert-scene' ? (ctx.sourceRoot ? f.rel.slice(ctx.sourceRoot.length + 1) : f.rel) : ['ReversePort', 'Notes', `${path.posix.basename(f.rel)}.md`].join('/');
     if (target === 'unity' && kind === 'scene') unit.savePath = unityPrefabPath(f.rel, ctx, false);
     units.push(unit);
+  }
+  // Rust: a .h/.hpp next to a .cpp/.cc/.cxx is the same module; fold the header into the implementation.
+  if (target === 'rust') {
+    const keyOf = rel => {
+      const d = path.posix.dirname(rel);
+      const b = path.posix.basename(rel).replace(/\.[^.]+$/, '').toLowerCase();
+      return `${d === '.' ? '' : d}/${b}`;
+    };
+    const implByKey = new Map(units.filter(u => /\.(cpp|cc|cxx)$/i.test(u.source)).map(u => [keyOf(u.source), u]));
+    for (const u of units) {
+      if (!/\.(h|hpp|hh|hxx)$/i.test(u.source)) continue;
+      const impl = implByKey.get(keyOf(u.source));
+      if (!impl) continue;
+      u.action = 'merge';
+      u.mergedIntoSource = impl.source;
+      u.status = 'skipped';
+      u.notes = `declarations merge into ${impl.source}`;
+      impl.relatedSources = [...(impl.relatedSources ?? []), u.source];
+    }
   }
   // Main/entry scenes become scenes, others prefabs (Unity); entry points go last.
   const entry = new Set(graph.entryPoints);
@@ -209,8 +233,11 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   units.sort((a, b) => rank(a) - rank(b) || a.source.localeCompare(b.source));
   units.forEach((u, i) => { u.id = `u${String(i + 1).padStart(3, '0')}`; });
   const idBySource = new Map(units.map(u => [u.source, u.id]));
+  const mergedId = new Map(units.filter(u => u.action === 'merge').map(u => [u.id, u.mergedIntoSource]));
   for (const u of units) {
-    u.dependsOn = (graph.outEdges.get(u.source) ?? []).map(d => idBySource.get(d)).filter(Boolean);
+    if (u.mergedIntoSource) u.mergedInto = idBySource.get(u.mergedIntoSource) ?? null;
+    const deps = (graph.outEdges.get(u.source) ?? []).map(d => idBySource.get(d)).filter(Boolean);
+    u.dependsOn = [...new Set(deps.map(id => { const target = mergedId.get(id); return target ? idBySource.get(target) ?? id : id; }))].filter(id => id !== u.id);
     if (u.kind === 'script' && isText(await fs.readFile(path.join(src, u.source)).catch(() => Buffer.alloc(0)))) {
       const text = await fs.readFile(path.join(src, u.source), 'utf8');
       const hits = apiHits(text, ctx.from, target);
@@ -221,13 +248,15 @@ export async function planPort({ source, to, output, name, include, exclude, unr
   // Collision check: two sources → same target
   const seen = new Map();
   for (const u of units) {
+    if (u.action === 'merge') continue;
     const k = u.target.toLowerCase();
     if (seen.has(k)) { const ext = path.posix.extname(u.target); u.target = u.target.slice(0, -ext.length) + `_${u.id}` + ext; u.note = `renamed: ${seen.get(k)} already targets this path`; }
     seen.set(u.target.toLowerCase(), u.id);
   }
   const godotEngine = graph.engines.find(e => e.id === 'godot');
   const plan = {
-    id, name: projectName, created: new Date().toISOString(), source: src, output: out, from: ctx.from, to: target, sourceRoot: from.root, module: ctx.module,
+    id, name: projectName, created: new Date().toISOString(), source: src, output: out, from: ctx.from, sourceLanguage, to: target, sourceRoot: detected.root, module: ctx.module,
+    ...(track ? { rustTrack: track } : {}),
     map: mapFor(ctx.from, target) ? `${normEngine(ctx.from)}->${target}` : null,
     engines: graph.engines.map(e => ({ id: e.id, name: e.name, version: e.version ?? null })),
     godotVersion: godotEngine?.version ?? '4.3', unrealVersion,
@@ -264,6 +293,7 @@ function summary(plan, extra = {}) {
   return {
     ...recoveredNote(plan),
     planId: plan.id, name: plan.name, from: plan.from, to: plan.to, source: plan.source, output: plan.output, map: plan.map,
+    ...(plan.rustTrack ? { rustTrack: plan.rustTrack } : {}),
     units: plan.units.length, byKind: by('kind'), byStatus: by('status'), byAction: by('action'),
     risky: plan.units.filter(u => u.risk === 'high').map(u => u.source).slice(0, 20),
     cycles: plan.cycles?.length ? plan.cycles : undefined,
@@ -302,6 +332,23 @@ const CHECKLIST = {
   config: ['Recreate these project settings in the target (input actions, tags/groups, autoloads/singletons, main scene). Write what you did into the notes file.'],
 };
 
+CHECKLIST.rust = [
+  'Files and modules are snake_case, types PascalCase, functions and variables snake_case, constants SCREAMING_SNAKE.',
+  'Use Result/Option for recoverable failures; reserve panics and unwrap() for invariants you can state.',
+  'Replace each source construct with the mapped Rust equivalent (apiHints); never leave the source language or engine API in the file.',
+  'Mark anything you could not port with a "PORT:" comment explaining what is missing — port_verify counts them.',
+  'Use the target names of already-ported dependencies (dependencies[].targetSymbols) so modules fit together.',
+];
+CHECKLIST.rustRebuild = [
+  'This unit cannot be translated mechanically on the Rust route: write the rebuild note (what the original does, the data it needs, the Rust plan) and mark what is still unknown with PORT:.',
+  'Do not paste engine code into the note; quote only what explains the behaviour.',
+];
+
+function checklistFor(plan, kind) {
+  if (plan.to === 'rust') return kind === 'script' ? CHECKLIST.rust : CHECKLIST.rustRebuild;
+  return CHECKLIST[kind] ?? CHECKLIST.script;
+}
+
 export async function portUnit({ planId, unit, full = false } = {}) {
   const plan = await loadPlan(planId);
   const u = unit ? findUnit(plan, unit) : nextUnit(plan);
@@ -310,7 +357,7 @@ export async function portUnit({ planId, unit, full = false } = {}) {
   const abs = path.join(plan.source, u.source);
   const result = { planId, unit: u.id, source: u.source, kind: u.kind, action: u.action, target: u.target, ...(u.extraTargets ? { extraTargets: u.extraTargets } : {}), status: u.status, from: plan.from, to: plan.to };
   if (u.status === 'pending') { u.status = 'in_progress'; u.started = new Date().toISOString(); await savePlan(plan); }
-  result.checklist = repeat ? 'Same checklist as the earlier units (port_unit {planId, unit, full:true} repeats it).' : CHECKLIST[u.kind] ?? CHECKLIST.script;
+  result.checklist = repeat ? 'Same checklist as the earlier units (port_unit {planId, unit, full:true} repeats it).' : checklistFor(plan, u.kind);
   if (u.kind === 'asset') { const c = call('port_write', { planId, unit: u.id, copy: true }); return { ...result, next: callText(c), nextCall: c }; }
   if (u.kind === 'animation' && u.action === 'convert-scene') {
     const c = call('port_scene', { planId, unit: u.id });
@@ -326,6 +373,15 @@ export async function portUnit({ planId, unit, full = false } = {}) {
   const text = buf.toString('utf8');
   result.sourceText = text.length > MAX_UNIT_SOURCE ? `${text.slice(0, MAX_UNIT_SOURCE)}\n… [truncated: ${text.length} chars total — read the rest from ${abs}]` : text;
   result.sourceFile = abs;
+  if (u.relatedSources?.length) {
+    result.relatedSources = [];
+    for (const rel of u.relatedSources) {
+      const b = await fs.readFile(path.join(plan.source, rel)).catch(() => null);
+      if (!b) continue;
+      const t = b.toString('utf8');
+      result.relatedSources.push({ source: rel, text: t.length > MAX_UNIT_SOURCE ? `${t.slice(0, MAX_UNIT_SOURCE)}\n… [truncated: ${t.length} chars total]` : t });
+    }
+  }
   const lang = languageOf(u.source);
   if (lang && CODE_LANGUAGES.has(lang)) result.symbols = extractSymbols(text, lang);
   result.apiHints = apiHits(text, plan.from, plan.to);
@@ -434,6 +490,7 @@ function namingFor(u, plan) {
   if (plan.to === 'unreal') return { className: `A${cls} (Actor) or U${cls}Component (component)`, rule: 'UCLASS + GENERATED_BODY; .h/.cpp pair; include "<File>.generated.h" last', files: [u.target, ...(u.extraTargets ?? [])] };
   if (plan.to === 'godot') return { className: cls, rule: 'class_name in PascalCase, file and functions in snake_case', file: u.target };
   if (plan.to === 'threejs') return { className: cls, rule: 'export class in PascalCase, file in kebab-case', file: u.target };
+  if (plan.to === 'rust') return { module: rustModuleName(base), rule: 'files and modules snake_case, types PascalCase, functions snake_case, constants SCREAMING_SNAKE', file: u.target };
   return { file: u.target };
 }
 

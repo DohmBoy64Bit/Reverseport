@@ -1,0 +1,27 @@
+{
+  "from": "cpp",
+  "to": "rust",
+  "title": "C/C++ → Rust",
+  "conventions": [
+    "Idiomatic Rust: snake_case functions and modules, PascalCase types, SCREAMING_SNAKE constants, one module per file.",
+    "Ownership replaces manual memory: Vec<T> for arrays, String for owned text, Box<T> for single ownership, Rc<RefCell<T>> or Arc<Mutex<T>> only when sharing is real.",
+    "Return Result<T, E> for recoverable failures; use Option<T> instead of null; reserve panic!/unwrap() for invariants you can state.",
+    "A C++ class usually becomes a struct plus impl blocks; free functions that take the class become methods when they operate on its state.",
+    "Keep the original numeric types where behaviour depends on them (int32_t -> i32, uint8_t -> u8, float -> f32, double -> f64).",
+    "Header/implementation pairs merge into one module; declarations become the struct/trait, definitions become the impl."
+  ],
+  "entries": [
+    { "id": "vector", "topic": "collections", "from": "std::vector<T>", "to": "Vec<T>", "pattern": "std::vector\\s*<", "leftover": "std::vector" },
+    { "id": "string", "topic": "text", "from": "std::string / const char*", "to": "String for owned text, &str for borrowed; &CStr only at FFI boundaries", "pattern": "std::string|\\bconst\\s+char\\s*\\*", "leftover": "std::string" },
+    { "id": "unique-ptr", "topic": "ownership", "from": "std::unique_ptr<T>", "to": "Box<T> (or T by value when it is not shared)", "pattern": "std::unique_ptr\\s*<", "leftover": "std::unique_ptr" },
+    { "id": "shared-ptr", "topic": "ownership", "from": "std::shared_ptr<T>", "to": "Rc<RefCell<T>> (single thread) or Arc<Mutex<T>>/Arc<RwLock<T>> (shared); prefer plain ownership first", "pattern": "std::shared_ptr\\s*<", "leftover": "std::shared_ptr" },
+    { "id": "new", "topic": "ownership", "from": "new T(...)", "to": "Box::new(T { ... }) or a value; Rust has no delete", "pattern": "\\bnew\\s+[A-Za-z_][\\w:]*", "leftover": "\\bnew\\s+[A-Z][\\w:]*\\s*\\(" },
+    { "id": "delete", "topic": "ownership", "from": "delete p / delete[] p", "to": "drop(p); the value is freed at the end of its scope", "pattern": "\\bdelete\\s*(\\[\\s*\\])?\\s+", "leftover": "\\bdelete\\s*(\\[\\s*\\])?\\s+[A-Za-z_]" },
+    { "id": "printf", "topic": "output", "from": "printf / std::cout", "to": "println! / print! / eprintln!", "pattern": "\\bprintf\\s*\\(|std::cout", "leftover": "\\bprintf\\s*\\(" },
+    { "id": "memcpy", "topic": "memory", "from": "memcpy / memset", "to": "slice::copy_from_slice / clone_from_slice, or a typed assignment", "pattern": "\\b(memcpy|memset)\\s*\\(", "leftover": "\\b(memcpy|memset)\\s*\\(" },
+    { "id": "rand", "topic": "random", "from": "rand() / srand()", "to": "rand::rng() for nondeterminism, StdRng::seed_from_u64(n) for reproducible runs", "pattern": "\\b(s?rand)\\s*\\(", "leftover": "\\bs?rand\\s*\\(\\s*\\)" },
+    { "id": "null", "topic": "nullability", "from": "NULL / nullptr", "to": "Option<T> (None for absent); never a null reference", "pattern": "\\b(NULL|nullptr)\\b", "leftover": "\\b(NULL|nullptr)\\b" },
+    { "id": "include", "topic": "modules", "from": "#include \"x.h\"", "to": "mod x; + use crate::x::...; one file per module", "pattern": "^\\s*#\\s*include\\b", "leftover": "^\\s*#\\s*include\\b" },
+    { "id": "cast", "topic": "types", "from": "C-style cast / static_cast<T>(x)", "to": "as for numeric widening/narrowing, TryFrom/TryInto when the conversion can fail", "pattern": "\\(\\s*(?:int|float|double|bool|char|long|short|unsigned)\\s*\\)|static_cast\\s*<|reinterpret_cast\\s*<" }
+  ]
+}

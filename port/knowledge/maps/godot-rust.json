@@ -1,0 +1,26 @@
+{
+  "from": "godot",
+  "to": "rust",
+  "title": "Godot 4 (GDScript) → Rust (std track)",
+  "conventions": [
+    "The std track has no engine: a Godot node becomes a plain struct, the scene tree becomes an owning container, and every frame is an explicit update(dt) call from your loop.",
+    "Signals become events: an enum plus a channel (std::sync::mpsc) or a callback list; connect at construction, not by node path.",
+    "Node paths become direct references or ids into a Vec/HashMap; do not resolve paths at runtime.",
+    "Godot units are meters, Y up, right-handed; keep them and use port_convert when the source used another engine.",
+    "Resources become asset handles loaded once at startup; preload is not a Rust keyword, it is a load step."
+  ],
+  "entries": [
+    { "id": "node", "topic": "scene tree", "from": "extends Node / Node3D", "to": "a struct with the node's state and an update(&mut self, dt: f32) method", "pattern": "^extends\\s+(Node|Node3D|Node2D|Control)\\b" },
+    { "id": "process", "topic": "lifecycle", "from": "_process(delta)", "to": "fn update(&mut self, dt: f32) called every frame", "pattern": "\\bfunc\\s+_process\\b" },
+    { "id": "physics-process", "topic": "lifecycle", "from": "_physics_process(delta)", "to": "fn fixed_update(&mut self, dt: f32) called from a fixed 60 Hz accumulator", "pattern": "\\bfunc\\s+_physics_process\\b" },
+    { "id": "ready", "topic": "lifecycle", "from": "_ready()", "to": "fn new(...) / fn init(&mut self, assets: &Assets)", "pattern": "\\bfunc\\s+_ready\\b" },
+    { "id": "signal", "topic": "events", "from": "signal / emit / connect", "to": "enum Event { ... } + mpsc channel or a Vec<Box<dyn FnMut(&Event)>>", "pattern": "^signal\\s|\\.emit\\(|\\.connect\\(" },
+    { "id": "node-path", "topic": "scene tree", "from": "$Path / get_node(\"Path\")", "to": "a direct field (Rc<RefCell<T>>, an index, or an Entity id)", "pattern": "get_node\\(|\\$[A-Za-z\"%]", "leftover": "\\bget_node\\(" },
+    { "id": "preload", "topic": "resources", "from": "preload(\"res://x\") / load(\"res://x\")", "to": "load once at startup into an Assets struct; store a handle", "pattern": "\\b(preload|load)\\s*\\(" },
+    { "id": "instantiate", "topic": "scene tree", "from": "scene.instantiate() + add_child()", "to": "a spawn function that constructs the struct and inserts it into the world", "pattern": "\\.instantiate\\(|add_child\\(" },
+    { "id": "queue-free", "topic": "scene tree", "from": "queue_free()", "to": "remove from the world container; drop the value", "pattern": "\\bqueue_free\\(", "leftover": "\\bqueue_free\\(" },
+    { "id": "timer", "topic": "async", "from": "await get_tree().create_timer(t).timeout", "to": "a countdown field updated in fixed_update, or a timer queue", "pattern": "create_timer\\(" },
+    { "id": "input", "topic": "input", "from": "Input.is_action_pressed(\"x\")", "to": "an InputState struct filled by the platform layer and passed to update", "pattern": "Input\\.(is_action|get_axis|get_vector)" },
+    { "id": "engine-namespace", "topic": "structure", "from": "Godot types and the godot:: namespace", "to": "your own types; no godot:: import in a std-track port", "leftover": "\\bgodot::|\\b(Node3D|Node2D|CharacterBody3D|RigidBody3D)\\b" }
+  ]
+}
