@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { RPError, requireFile } from './util.mjs';
 import { functionBodies } from './dormant.mjs';
+import { rustTraceHarness } from './rust-trace.mjs';
 
 const FRAME = ['_process', 'Update', 'LateUpdate', 'Tick', 'update', '_Process', 'onUpdate', 'draw'];
 const PHYSICS = ['_physics_process', 'FixedUpdate', '_PhysicsProcess', 'fixedUpdate', 'physicsUpdate', '_integrate_forces', '_IntegrateForces', 'TickPhysics', 'step'];
@@ -63,13 +64,14 @@ export function parityFindings({ sourceText, sourceLang, targetText, targetLang 
   return out;
 }
 
-const TICK_RATE = { godot: 60, 'godot-csharp': 60, unity: 50, unreal: 60, threejs: 60 };
+const TICK_RATE = { godot: 60, 'godot-csharp': 60, unity: 50, unreal: 60, threejs: 60, rust: 60 };
 
 /** A logger that records properties of one node per physics tick to JSON, in the engine's own language. */
-export function traceHarness({ engine, node = '.', properties = ['position'], ticks = 300, file = 'reverseport-trace.json', label = engine } = {}) {
+export function traceHarness({ engine, track, node = '.', properties = ['position'], ticks = 300, file = 'reverseport-trace.json', label = engine } = {}) {
   const e = String(engine).toLowerCase();
   const props = properties.map(p => String(p));
-  const common = { ticks, properties: props, format: '{ "engine", "tickRate", "ticks": [{ "t": tick, "<property>": number | [numbers] }] } — compare two with port_trace action:"compare"' };
+  const common = { ticks, properties: props, format: '{ "engine", "tickRate", "ticks": [{ "t": tick, "<property>": number | [numbers] }] } - compare two with port_trace action:"compare"' };
+  if (e === 'rust') return { ...rustTraceHarness({ track, ticks, properties: props, file }), ...common };
   if (e === 'godot' || e === 'godot-csharp') {
     const text = `extends Node
 ## ReversePort trace harness: add this node to the scene, set target to the node to watch, run ${ticks} physics ticks.
@@ -245,7 +247,7 @@ private:
 `;
     return { engine: e, fileName: 'ReversePortTrace.h', text, where: 'Saved/ folder of the project', ...common, note: 'Unreal logs position/rotation/velocity in meters, Unreal axes; convert the other trace with port_convert or compare per axis with mapping.' };
   }
-  throw new RPError('INVALID_ARGUMENT', `No trace harness for ${engine}; available: godot, unity, threejs, unreal.`);
+  throw new RPError('INVALID_ARGUMENT', `No trace harness for ${engine}; available: godot, unity, threejs, unreal, rust.`);
 }
 
 /** Compare two traces: first divergence per property, max error, drift (error growth per tick). */
@@ -291,11 +293,11 @@ export async function compareTraces({ a, b, tolerance = 0.01, resample = true, a
   return { a: { file: A.file, engine: A.engine, tickRate: rateA, ticks: A.ticks.length }, b: { file: B.file, engine: B.engine, tickRate: rateB, ticks: B.ticks.length }, comparedSeconds: Math.round(seconds * 1000) / 1000, tolerance, properties: result, passed: failing.length === 0, failing, hints };
 }
 
-export async function portTraceTool({ action = 'harness', engine, node, properties, ticks, out, a, b, tolerance, axisMap } = {}) {
+export async function portTraceTool({ action = 'harness', engine, track, node, properties, ticks, out, a, b, tolerance, axisMap } = {}) {
   if (action === 'compare') { if (!a || !b) throw new RPError('INVALID_ARGUMENT', 'compare needs a and b: two trace JSON files.'); return compareTraces({ a, b, tolerance, axisMap }); }
   if (action !== 'harness') throw new RPError('INVALID_ARGUMENT', 'action must be harness or compare.');
-  if (!engine) throw new RPError('INVALID_ARGUMENT', 'harness needs engine: godot, unity, threejs or unreal.');
-  const h = traceHarness({ engine, node, properties, ticks });
+  if (!engine) throw new RPError('INVALID_ARGUMENT', 'harness needs engine: godot, unity, threejs, unreal or rust.');
+  const h = traceHarness({ engine, track, node, properties, ticks });
   let file = null;
   if (out) { file = path.resolve(out); await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, h.text); }
   return { ...h, ...(file ? { file } : {}), next: `Add ${h.fileName} to both projects (original and port) watching the same node and properties, run each for ${h.ticks} ticks from the same start, then port_trace {action:"compare", a:<original trace>, b:<port trace>, tolerance}.` };
