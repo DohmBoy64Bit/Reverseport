@@ -37,6 +37,11 @@ npx reverseport setup
 
 ---
 
+> **This fork.** Preservation-oriented, with a first-class Rust target and a verification
+> suite. See [FORK.md](FORK.md) for what diverges from upstream and
+> [PRESERVATION.md](PRESERVATION.md) for the scope. Encrypted content, DRM and anti-cheat
+> remain out of scope.
+
 See a feature you like in an app or a game? Ask your agent how it works — down to the decompiled function — and
 then ask it to build your own version. Have a game in Godot and want it in Unity? Ask your agent to port it, unit by
 unit, verified. No files at all? Give it a name or a store page.

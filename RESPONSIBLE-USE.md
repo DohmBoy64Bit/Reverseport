@@ -10,6 +10,9 @@ Good uses:
 - Recovering your own assets or scripts from your own builds when the source was lost.
 - Comparing your builds to see what changed.
 - Interoperability, research, preservation, and modding where the game's license or the law allows it.
+- Preservation of abandoned or delisted games from unencrypted builds you own: porting them
+  forward, recovering lost assets, and reimplementing dead server protocols. Record the
+  provenance and the rights basis; see [PRESERVATION.md](PRESERVATION.md).
 
 What ReversePort does not do, by design:
 
