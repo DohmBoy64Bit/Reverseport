@@ -777,21 +777,28 @@ async function portUnityAnimation({ plan, u, abs, target, out }) {
 
 export async function portScene({ planId, unit, file, to, out } = {}) {
   let plan = null, u = null, abs, target;
-  if (planId) { plan = await loadPlan(planId); u = unit ? findUnit(plan, unit) : plan.units.find(x => x.action === 'convert-scene' && x.status !== 'done'); if (!u) return { planId, message: 'No scene units left.' }; if (u.action !== 'convert-scene') throw new RPError('INVALID_ARGUMENT', `Unit ${u.id} (${u.kind}) is not a scene conversion; use port_unit/port_write.`); abs = path.join(plan.source, u.source); target = plan.to; }
+  if (planId) { plan = await loadPlan(planId); u = unit ? findUnit(plan, unit) : plan.units.find(x => x.action === 'convert-scene' && x.status !== 'done'); if (!u) return { planId, message: 'No scene units left.' }; if (u.action !== 'convert-scene' && !(plan.to === 'rust' && u.kind === 'scene')) throw new RPError('INVALID_ARGUMENT', `Unit ${u.id} (${u.kind}) is not a scene conversion; use port_unit/port_write.`); abs = path.join(plan.source, u.source); target = plan.to; }
   else { if (!file || !to) throw new RPError('INVALID_ARGUMENT', 'Give {planId, unit} or {file, to}.'); abs = path.resolve(file); target = normEngine(to); }
   if (target === 'godot-csharp') return swapToCsharp(plan, u, abs, resolveRef => resolveRef);
   if (/\.(anim|controller)$/i.test(abs)) return portUnityAnimation({ plan, u, abs, target, out });
   const { engine, parsed } = await sceneTree(abs);
   if (target === 'rust') {
     const track = plan?.rustTrack ?? 'std';
-    const conv = track === 'bevy' ? 'bevy' : 'gltf';
-    const tree = convertTree(parsed.root, engine, conv);
     const name = path.basename(abs).replace(/\.[^.]+$/, '');
-    const rustTrack = track === 'bevy' ? 'bevy' : 'wgpu';
-    const content = rustSceneModule(tree, { track: rustTrack, name });
-    const notes = rustTrack === 'bevy'
-      ? ['Bevy spawner skeleton: entities, transforms and parent-child links. Map meshes, materials, lights, colliders and scripts by hand; every such node carries a PORT: note.']
-      : ['wgpu scene graph skeleton: plain nodes with transforms. Build meshes, pipelines and materials from this tree; the renderer is not generated.'];
+    let content, rustTrack, notes;
+    if (track === 'std') {
+      rustTrack = 'std';
+      content = JSON.stringify({ format: 'reverseport-scene', engine, source: u?.source ?? abs, root: parsed.root }, null, 2) + '\n';
+      notes = ['Neutral scene spec: nodes, transforms and connections. Rebuild it in the architecture you chose; nothing is generated for a renderer.'];
+    } else {
+      const conv = track === 'bevy' ? 'bevy' : 'gltf';
+      const tree = convertTree(parsed.root, engine, conv);
+      rustTrack = track === 'bevy' ? 'bevy' : 'wgpu';
+      content = rustSceneModule(tree, { track: rustTrack, name });
+      notes = rustTrack === 'bevy'
+        ? ['Bevy spawner skeleton: entities, transforms and parent-child links. Map meshes, materials, lights, colliders and scripts by hand; every such node carries a PORT: note.']
+        : ['wgpu scene graph skeleton: plain nodes with transforms. Build meshes, pipelines and materials from this tree; the renderer is not generated.'];
+    }
     if (plan) {
       const written = await writeFiles(plan, u, [{ path: u.target, content }]);
       u.status = 'done'; u.written = written; u.finished = new Date().toISOString(); u.notes = notes.join(' ');

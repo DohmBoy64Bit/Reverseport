@@ -54,3 +54,13 @@ test('header-heavy projects still reach the cpp->rust map', async () => {
   assert.equal(plan.sourceLanguage, 'c-header');
   assert.equal(plan.map, 'cpp->rust');
 });
+
+test('std scenes get a neutral spec from port_scene', async () => {
+  const { plan } = await planFor('godot-mini');
+  const scene = plan.units.find(u => u.kind === 'scene');
+  assert.ok(scene, 'a scene unit exists');
+  const r = await callTool('port_scene', { planId: plan.id, unit: scene.id });
+  const spec = JSON.parse(await fs.readFile(r.written[0], 'utf8'));
+  assert.equal(spec.format, 'reverseport-scene');
+  assert.ok(spec.root);
+});
