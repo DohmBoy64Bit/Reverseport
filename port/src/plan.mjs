@@ -21,6 +21,7 @@ import { draftFile, draftSummary, draftTool, DRAFT_TARGETS } from './draft.mjs';
 import { readUnityAnimation, clipToTres, controllerToGd, snake as animSnake } from './unity-anim.mjs';
 import { normRustTrack, rustTargetPath, rustModuleName, rustSourceLanguage } from './rust.mjs';
 import { rustScaffold } from './rust-scaffold.mjs';
+import { rustFindings } from './rust-verify.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TARGETS = ['godot', 'godot-csharp', 'unity', 'unreal', 'threejs'];
@@ -618,6 +619,7 @@ export async function portVerify({ planId } = {}) {
     const files = u.written ?? [];
     for (const rel of files) if (!(await statOrNull(safeJoin(plan.output, rel)))) errors.push({ unit: u.id, issue: `written file is missing: ${rel}` });
     if (u.kind === 'asset' || u.kind === 'scene' || u.kind === 'config' || u.kind === 'animation') continue;
+    if (plan.to === 'rust' && (u.kind === 'shader' || u.kind === 'resource')) continue;
     const texts = [];
     for (const rel of files) { const b = await fs.readFile(safeJoin(plan.output, rel)).catch(() => null); if (b && isText(b)) texts.push(b.toString('utf8')); }
     if (!texts.length) continue;
@@ -634,9 +636,11 @@ export async function portVerify({ planId } = {}) {
       const srcText = srcLang && CODE_LANGUAGES.has(srcLang) ? await fs.readFile(path.join(plan.source, u.source), 'utf8').catch(() => null) : null;
       const findings = dormantFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target), lifecycleGroups: LIFECYCLE_EQUIV });
       if (findings.length) { dormantTotal += findings.length; warnings.push({ unit: u.id, source: u.source, issue: 'dormant logic: empty or thin bodies, functions the source called but the port never does, added suppressions', findings: findings.slice(0, 40) }); }
-      // Behaviour parity: tick placement, delta use, randomness and seeding, execution order, time scale.
-      const behaviour = parityFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target) });
-      if (behaviour.length) { behaviourTotal += behaviour.length; warnings.push({ unit: u.id, source: u.source, issue: 'behaviour parity: timing, randomness or order differs from the source', findings: behaviour }); }
+      // Behaviour parity: Rust has its own checks; the engine tables do not know Rust names.
+      const behaviour = plan.to === 'rust'
+        ? rustFindings({ sourceText: srcText, targetText: texts.join('\n') })
+        : parityFindings({ sourceText: srcText, sourceLang: srcLang, targetText: texts.join('\n'), targetLang: languageOf(u.target) });
+      if (behaviour.length) { behaviourTotal += behaviour.length; warnings.push({ unit: u.id, source: u.source, issue: plan.to === 'rust' ? 'Rust findings: stubs, suppressions, timing or randomness' : 'behaviour parity: timing, randomness or order differs from the source', findings: behaviour }); }
     }
     if (u.status === 'partial') warnings.push({ unit: u.id, source: u.source, issue: 'marked partial', notes: u.notes });
   }
