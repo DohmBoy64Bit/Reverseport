@@ -65,15 +65,15 @@ How far each reader was tested:
 
 ### Rebuild and port
 
-| From → to             | Code                             | Scenes / prefabs                             | Transforms  | Project skeleton                   |
-| --------------------- | -------------------------------- | -------------------------------------------- | ----------- | ---------------------------------- |
-| Godot → **Unity**     | agent, with API map              | automatic → specs + one-click editor builder | Z-mirror    | scene builder script               |
-| Godot → **Unreal**    | agent (.h/.cpp), with API map    | automatic → specs (cm, Z-up)                 | axes + ×100 | .uproject, module, targets         |
-| Godot → **three.js**  | agent (TypeScript), with API map | automatic → TypeScript builder modules       | unchanged   | Vite + TS + fixed-step loop        |
-| Godot → **Godot C#**  | agent, with API map              | automatic (script paths swapped)             | unchanged   | .csproj, project.godot             |
-| Godot 3 → **4**       | converted copy                   | converted                                    | unchanged   | project.godot                      |
-| Unity → **Godot**     | agent (GDScript), with API map   | automatic → `.tscn`                          | Z-mirror    | project.godot                      |
-| Unity → **Unreal**    | agent, with API map              | —                                            | axes + ×100 | .uproject, module                  |
-| RPG Maker → **Godot** | events run by an interpreter     | maps drawn from the tilesets                 | —           | Godot 4 project, database autoload |
-| any → **Rust**        | agent, with `cpp-rust`/`godot-rust` maps | rebuild specs (neutral JSON)         | unchanged   | Cargo project, module tree         |
-| any → **language**    | agent                            | —                                            | —           | —                                  |
+| From → to             | Code                                     | Scenes / prefabs                             | Transforms  | Project skeleton                   |
+| --------------------- | ---------------------------------------- | -------------------------------------------- | ----------- | ---------------------------------- |
+| Godot → **Unity**     | agent, with API map                      | automatic → specs + one-click editor builder | Z-mirror    | scene builder script               |
+| Godot → **Unreal**    | agent (.h/.cpp), with API map            | automatic → specs (cm, Z-up)                 | axes + ×100 | .uproject, module, targets         |
+| Godot → **three.js**  | agent (TypeScript), with API map         | automatic → TypeScript builder modules       | unchanged   | Vite + TS + fixed-step loop        |
+| Godot → **Godot C#**  | agent, with API map                      | automatic (script paths swapped)             | unchanged   | .csproj, project.godot             |
+| Godot 3 → **4**       | converted copy                           | converted                                    | unchanged   | project.godot                      |
+| Unity → **Godot**     | agent (GDScript), with API map           | automatic → `.tscn`                          | Z-mirror    | project.godot                      |
+| Unity → **Unreal**    | agent, with API map                      | —                                            | axes + ×100 | .uproject, module                  |
+| RPG Maker → **Godot** | events run by an interpreter             | maps drawn from the tilesets                 | —           | Godot 4 project, database autoload |
+| any → **Rust**        | agent, with `cpp-rust`/`godot-rust` maps | rebuild specs (neutral JSON)                 | unchanged   | Cargo project, module tree         |
+| any → **language**    | agent                                    | —                                            | —           | —                                  |

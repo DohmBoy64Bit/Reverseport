@@ -35,6 +35,7 @@
 ### Task 1: Preservation policy and fork docs (Phase F)
 
 **Files:**
+
 - Create: `PRESERVATION.md`
 - Create: `FORK.md`
 - Modify: `RESPONSIBLE-USE.md`
@@ -42,25 +43,29 @@
 - Test: `port/test/fork-docs.test.mjs`
 
 **Interfaces:**
+
 - Produces: root docs only; no code interface.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../..",
+);
 
-test('preservation policy and fork docs exist and are linked', async () => {
-  const read = f => fs.readFile(path.join(ROOT, f), 'utf8');
-  const preservation = await read('PRESERVATION.md');
-  const fork = await read('FORK.md');
-  const responsible = await read('RESPONSIBLE-USE.md');
-  const readme = await read('README.md');
+test("preservation policy and fork docs exist and are linked", async () => {
+  const read = (f) => fs.readFile(path.join(ROOT, f), "utf8");
+  const preservation = await read("PRESERVATION.md");
+  const fork = await read("FORK.md");
+  const responsible = await read("RESPONSIBLE-USE.md");
+  const readme = await read("README.md");
   assert.match(preservation, /encrypted/i);
   assert.match(preservation, /abandon/i);
   assert.match(fork, /Rust target/i);
@@ -106,10 +111,12 @@ git commit -m "docs: preservation policy and fork scope"
 ### Task 2: Rust naming and target paths
 
 **Files:**
+
 - Create: `port/src/rust.mjs`
 - Test: `port/test/rust-naming.test.mjs`
 
 **Interfaces:**
+
 - Produces:
   - `RUST_TRACKS` (`Record<"std", { id, title, edition, crateDependencies, mainTemplate }>`)
   - `normRustTrack(value: unknown): "std"` (throws `RPError` on unknown)
@@ -122,33 +129,51 @@ git commit -m "docs: preservation policy and fork scope"
 - [ ] **Step 1: Write the failing test**
 
 ```js
-import test from 'node:test';
-import assert from 'node:assert/strict';
-import { rustModuleName, rustTypeName, rustCrateName, rustTargetPath, normRustTrack } from '../src/rust.mjs';
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  rustModuleName,
+  rustTypeName,
+  rustCrateName,
+  rustTargetPath,
+  normRustTrack,
+} from "../src/rust.mjs";
 
-test('module names are snake_case and Rust-safe', () => {
-  assert.equal(rustModuleName('PlayerController'), 'player_controller');
-  assert.equal(rustModuleName('Type'), 'type_');
-  assert.equal(rustModuleName('2D'), '_2d');
-  assert.equal(rustModuleName('lib'), 'lib_');
+test("module names are snake_case and Rust-safe", () => {
+  assert.equal(rustModuleName("PlayerController"), "player_controller");
+  assert.equal(rustModuleName("Type"), "type_");
+  assert.equal(rustModuleName("2D"), "_2d");
+  assert.equal(rustModuleName("lib"), "lib_");
 });
 
-test('type and crate names', () => {
-  assert.equal(rustTypeName('player_controller'), 'PlayerController');
-  assert.equal(rustCrateName('My Game-2'), 'my_game_2');
+test("type and crate names", () => {
+  assert.equal(rustTypeName("player_controller"), "PlayerController");
+  assert.equal(rustCrateName("My Game-2"), "my_game_2");
 });
 
-test('target paths', () => {
-  const ctx = { to: 'rust', from: 'cpp', sourceRoot: '', module: 'Game' };
-  assert.equal(rustTargetPath('Game/Player.cpp', 'script', ctx), 'src/game/player.rs');
-  assert.equal(rustTargetPath('src/Game/Player.cpp', 'script', ctx), 'src/game/player.rs');
-  assert.equal(rustTargetPath('Assets/icon.png', 'asset', ctx), 'assets/Assets/icon.png');
-  assert.equal(rustTargetPath('Scenes/Main.tscn', 'scene', ctx), 'ReversePort/Scenes/Scenes/Main.scene.json');
+test("target paths", () => {
+  const ctx = { to: "rust", from: "cpp", sourceRoot: "", module: "Game" };
+  assert.equal(
+    rustTargetPath("Game/Player.cpp", "script", ctx),
+    "src/game/player.rs",
+  );
+  assert.equal(
+    rustTargetPath("src/Game/Player.cpp", "script", ctx),
+    "src/game/player.rs",
+  );
+  assert.equal(
+    rustTargetPath("Assets/icon.png", "asset", ctx),
+    "assets/Assets/icon.png",
+  );
+  assert.equal(
+    rustTargetPath("Scenes/Main.tscn", "scene", ctx),
+    "ReversePort/Scenes/Scenes/Main.scene.json",
+  );
 });
 
-test('unknown track is rejected', () => {
-  assert.equal(normRustTrack(undefined), 'std');
-  assert.throws(() => normRustTrack('unity'), /std/);
+test("unknown track is rejected", () => {
+  assert.equal(normRustTrack(undefined), "std");
+  assert.throws(() => normRustTrack("unity"), /std/);
 });
 ```
 
@@ -178,12 +203,14 @@ git commit -m "feat(rust): naming, track and target paths"
 ### Task 3: Plan integration
 
 **Files:**
+
 - Modify: `port/src/plan.mjs` (`planPort`, `targetPath` caller, `namingFor`, `CHECKLIST`, `summary`)
 - Modify: `port/src/tools.mjs` (`port_plan` schema)
 - Create: `port/test/fixtures/rust-mini/...`
 - Test: `port/test/rust-plan.test.mjs`
 
 **Interfaces:**
+
 - Consumes: Task 2's `normRustTrack`, `rustTargetPath`, `rustTypeName`.
 - Produces: `plan.rustTrack`, `plan.sourceLanguage`, unit target paths/actions, `CHECKLIST.rust`.
 
@@ -194,20 +221,29 @@ git commit -m "feat(rust): naming, track and target paths"
 - [ ] **Step 2: Write the failing test**
 
 ```js
-test('rust plan uses idiomatic targets and actions', async () => {
-  const plan = await callTool('port_plan', { source: FIXTURE, to: 'rust', output: out });
-  assert.equal(plan.to, 'rust');
-  assert.equal(plan.rustTrack, 'std');
-  assert.equal(plan.map, 'cpp->rust');
-  const units = (await callTool('port_status', { planId: plan.planId })).units; // see note
+test("rust plan uses idiomatic targets and actions", async () => {
+  const plan = await callTool("port_plan", {
+    source: FIXTURE,
+    to: "rust",
+    output: out,
+  });
+  assert.equal(plan.to, "rust");
+  assert.equal(plan.rustTrack, "std");
+  assert.equal(plan.map, "cpp->rust");
+  const units = (await callTool("port_status", { planId: plan.planId })).units; // see note
   // read plan.json from the workspace instead:
-  const stored = JSON.parse(await fs.readFile(path.join(home, 'ports', plan.planId, 'plan.json'), 'utf8'));
-  const by = Object.fromEntries(stored.units.map(u => [u.source, u]));
-  assert.equal(by['Game/Player.cpp'].target, 'src/game/player.rs');
-  assert.equal(by['Game/Type.cpp'].target, 'src/game/type_.rs');
-  assert.equal(by['Assets/icon.png'].target, 'assets/Assets/icon.png');
-  assert.equal(by['Assets/icon.png'].action, 'copy');
-  assert.equal(by['World/Terrain.cpp'].action, 'translate');
+  const stored = JSON.parse(
+    await fs.readFile(
+      path.join(home, "ports", plan.planId, "plan.json"),
+      "utf8",
+    ),
+  );
+  const by = Object.fromEntries(stored.units.map((u) => [u.source, u]));
+  assert.equal(by["Game/Player.cpp"].target, "src/game/player.rs");
+  assert.equal(by["Game/Type.cpp"].target, "src/game/type_.rs");
+  assert.equal(by["Assets/icon.png"].target, "assets/Assets/icon.png");
+  assert.equal(by["Assets/icon.png"].action, "copy");
+  assert.equal(by["World/Terrain.cpp"].action, "translate");
 });
 ```
 
@@ -245,23 +281,25 @@ git commit -m "feat(rust): plan targets, actions and track"
 ### Task 4: Header/implementation merge
 
 **Files:**
+
 - Modify: `port/src/plan.mjs` (unit assembly, `portUnit`, `portVerify`)
 - Test: `port/test/rust-plan.test.mjs`
 
 **Interfaces:**
+
 - Produces: impl unit `relatedSources: string[]`; header unit `action: "merge"`, `mergedInto: string`, `status: "skipped"`.
 
 - [ ] **Step 1: Add the failing test**
 
 ```js
-test('a header merges into its implementation unit', async () => {
-  const stored = await planFor('rust-mini');
-  const header = stored.units.find(u => u.source === 'Game/Player.h');
-  const impl = stored.units.find(u => u.source === 'Game/Player.cpp');
-  assert.equal(header.action, 'merge');
-  assert.equal(header.status, 'skipped');
+test("a header merges into its implementation unit", async () => {
+  const stored = await planFor("rust-mini");
+  const header = stored.units.find((u) => u.source === "Game/Player.h");
+  const impl = stored.units.find((u) => u.source === "Game/Player.cpp");
+  assert.equal(header.action, "merge");
+  assert.equal(header.status, "skipped");
   assert.equal(header.mergedInto, impl.id);
-  assert.deepEqual(impl.relatedSources, ['Game/Player.h']);
+  assert.deepEqual(impl.relatedSources, ["Game/Player.h"]);
 });
 ```
 
@@ -295,11 +333,13 @@ git commit -m "feat(rust): merge headers into implementation units"
 ### Task 5: C/C++ source normalisation
 
 **Files:**
+
 - Modify: `port/src/plan.mjs` (`planPort` detection)
 - Create: `port/test/fixtures/rust-headers/...`
 - Test: `port/test/rust-plan.test.mjs`
 
 **Interfaces:**
+
 - Produces: `rustSourceLanguage(from: string): string` in `rust.mjs`; `plan.sourceLanguage`.
 
 - [ ] **Step 1: Add the fixture and failing test**
@@ -332,29 +372,31 @@ git commit -m "feat(rust): normalise C sources to cpp for the rust route"
 ### Task 6: Cargo scaffold
 
 **Files:**
+
 - Create: `port/src/rust-scaffold.mjs`
 - Modify: `port/src/plan.mjs` (`writeScaffold`)
 - Test: `port/test/rust-scaffold.test.mjs`
 
 **Interfaces:**
+
 - Produces: `rustScaffold(plan): Record<string, string>`; files `Cargo.toml`, `src/lib.rs`, `src/main.rs`, `<dir>.rs`, placeholder modules, `.gitignore`, `README.md`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test('scaffold declares a resolvable module tree', async () => {
+test("scaffold declares a resolvable module tree", async () => {
   const files = rustScaffold(planFixture);
-  assert.match(files['Cargo.toml'], /edition = "2024"/);
-  assert.match(files['src/lib.rs'], /pub mod game;/);
-  assert.ok(files['src/game.rs']);
-  assert.ok(files['src/game/player.rs']); // placeholder
-  assert.match(files['src/main.rs'], /fn main\(\)/);
+  assert.match(files["Cargo.toml"], /edition = "2024"/);
+  assert.match(files["src/lib.rs"], /pub mod game;/);
+  assert.ok(files["src/game.rs"]);
+  assert.ok(files["src/game/player.rs"]); // placeholder
+  assert.match(files["src/main.rs"], /fn main\(\)/);
 });
 
-test('reserved names are sanitised', () => {
-  const files = rustScaffold(planWith(['src/type.rs', 'src/lib.rs']));
-  assert.ok(files['src/type_.rs']);
-  assert.ok(files['src/lib_.rs']);
+test("reserved names are sanitised", () => {
+  const files = rustScaffold(planWith(["src/type.rs", "src/lib.rs"]));
+  assert.ok(files["src/type_.rs"]);
+  assert.ok(files["src/lib_.rs"]);
 });
 ```
 
@@ -393,26 +435,28 @@ git commit -m "feat(rust): cargo scaffold with a resolvable module tree"
 ### Task 7: API maps
 
 **Files:**
+
 - Create: `port/knowledge/maps/cpp-rust.json`
 - Create: `port/knowledge/maps/godot-rust.json`
 - Test: `port/test/rust-map.test.mjs`
 
 **Interfaces:**
+
 - Consumes: existing `mapFor`, `apiHits`, `leftovers`.
 - Produces: map entries with `id`, `pattern`, `to`, optional `leftover`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test('cpp->rust map gives hints and catches leftovers', () => {
-  const map = portMapTool({ from: 'cpp', to: 'rust' });
-  assert.equal(map.from, 'cpp');
+test("cpp->rust map gives hints and catches leftovers", () => {
+  const map = portMapTool({ from: "cpp", to: "rust" });
+  assert.equal(map.from, "cpp");
   assert.ok(map.entries.length >= 8);
-  const hits = apiHits('std::vector<int> v; v.push_back(1);', 'cpp', 'rust');
-  assert.ok(hits.some(h => /Vec/.test(h.to)));
-  const left = leftovers('let v: Vec<i32> = Vec::new();', 'cpp', 'rust');
+  const hits = apiHits("std::vector<int> v; v.push_back(1);", "cpp", "rust");
+  assert.ok(hits.some((h) => /Vec/.test(h.to)));
+  const left = leftovers("let v: Vec<i32> = Vec::new();", "cpp", "rust");
   assert.equal(left.length, 0);
-  const bad = leftovers('std::vector<int> v;', 'cpp', 'rust');
+  const bad = leftovers("std::vector<int> v;", "cpp", "rust");
   assert.ok(bad.length >= 1);
 });
 ```
@@ -443,29 +487,38 @@ git commit -m "feat(rust): cpp and godot API maps"
 ### Task 8: Rust verification
 
 **Files:**
+
 - Create: `port/src/rust-verify.mjs`
 - Modify: `port/src/plan.mjs` (`portVerify`)
 - Test: `port/test/rust-verify.test.mjs`
 
 **Interfaces:**
+
 - Produces: `rustFindings({ sourceText, targetText }): Array<{ kind, name?, detail, fix? }>`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test('todo bodies, suppressions and unseeded RNG are findings', () => {
+test("todo bodies, suppressions and unseeded RNG are findings", () => {
   const f = rustFindings({
-    sourceText: 'void Update() { pos += speed * dt; rng(); }',
-    targetText: 'pub fn update() { todo!() } #[allow(dead_code)] fn x() {} rand::random::<f32>();',
+    sourceText: "void Update() { pos += speed * dt; rng(); }",
+    targetText:
+      "pub fn update() { todo!() } #[allow(dead_code)] fn x() {} rand::random::<f32>();",
   });
-  const kinds = f.map(x => x.kind);
-  assert.ok(kinds.includes('todo-body'));
-  assert.ok(kinds.includes('suppression'));
-  assert.ok(kinds.includes('rng-unseeded'));
+  const kinds = f.map((x) => x.kind);
+  assert.ok(kinds.includes("todo-body"));
+  assert.ok(kinds.includes("suppression"));
+  assert.ok(kinds.includes("rng-unseeded"));
 });
 
-test('a clean rust body has no findings', () => {
-  assert.equal(rustFindings({ sourceText: 'void Update() {}', targetText: 'pub fn update() {}' }).length, 0);
+test("a clean rust body has no findings", () => {
+  assert.equal(
+    rustFindings({
+      sourceText: "void Update() {}",
+      targetText: "pub fn update() {}",
+    }).length,
+    0,
+  );
 });
 ```
 
@@ -495,27 +548,33 @@ git commit -m "feat(rust): rust-specific verification findings"
 ### Task 9: Rust trace harness
 
 **Files:**
+
 - Create: `port/src/rust-trace.mjs`
 - Modify: `port/src/trace.mjs` (dispatch, `TICK_RATE`)
 - Modify: `port/src/tools.mjs` (`port_trace` engine enum and `track`)
 - Test: `port/test/rust-trace.test.mjs`
 
 **Interfaces:**
+
 - Produces: `rustTraceHarness({ track, ticks, properties, file })` returning `{ engine, fileName, text, where, ... }`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```js
-test('rust harness records the shared schema', () => {
-  const h = rustTraceHarness({ track: 'std', ticks: 120, properties: ['position', 'health'] });
-  assert.equal(h.fileName, 'ReversePortTrace.rs');
+test("rust harness records the shared schema", () => {
+  const h = rustTraceHarness({
+    track: "std",
+    ticks: 120,
+    properties: ["position", "health"],
+  });
+  assert.equal(h.fileName, "ReversePortTrace.rs");
   assert.match(h.text, /pub enum TraceValue/);
   assert.match(h.text, /SplitMix64/);
   assert.match(h.text, /"engine"/);
   assert.match(h.text, /rust-std/);
 });
 
-test('cargo runs the harness and writes json', async (t) => {
+test("cargo runs the harness and writes json", async (t) => {
   // write a temp crate with the module + main that ticks twice; cargo run; parse JSON
 });
 ```
@@ -546,6 +605,7 @@ git commit -m "feat(rust): trace harness with a value API"
 ### Task 10: End-to-end, golden report and docs
 
 **Files:**
+
 - Create: `port/test/rust-port.test.mjs`
 - Create: `port/test/rust-golden.test.mjs`
 - Create: `docs/rust.md`
@@ -553,6 +613,7 @@ git commit -m "feat(rust): trace harness with a value API"
 - Modify: `docs/tool-overview.md` (mention the Rust route)
 
 **Interfaces:**
+
 - Consumes everything above.
 
 - [ ] **Step 1: Write the end-to-end test**
@@ -584,6 +645,7 @@ git commit -m "test(rust): end-to-end, golden report and docs"
 ### Task 11: CI
 
 **Files:**
+
 - Modify: `.github/workflows/port.yml`
 
 - [ ] **Step 1: Add the toolchain**
@@ -591,7 +653,7 @@ git commit -m "test(rust): end-to-end, golden report and docs"
 Insert after `actions/setup-node@v4`:
 
 ```yaml
-      - uses: dtolnay/rust-toolchain@stable
+- uses: dtolnay/rust-toolchain@stable
 ```
 
 - [ ] **Step 2: Run the suite locally**

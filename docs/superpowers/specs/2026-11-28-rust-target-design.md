@@ -123,15 +123,15 @@ Exports:
 
 Target paths:
 
-| Kind | Target |
-|---|---|
-| script | `src/<dir>/<snake_base>.rs` (a source `src/` segment is not duplicated) |
-| shader | `ReversePort/Shaders/<dir>/<base>.md` in A; `assets/shaders/*.wgsl` in C |
-| scene | `ReversePort/Scenes/<dir>/<base>.scene.json` |
-| resource | `assets/data/<dir>/<base>.<ext>` |
-| asset | `assets/<dir>/<basename>` (original filename kept) |
-| config | `ReversePort/Notes/<basename>.md` |
-| animation | `ReversePort/Notes/<basename>.md` |
+| Kind      | Target                                                                   |
+| --------- | ------------------------------------------------------------------------ |
+| script    | `src/<dir>/<snake_base>.rs` (a source `src/` segment is not duplicated)  |
+| shader    | `ReversePort/Shaders/<dir>/<base>.md` in A; `assets/shaders/*.wgsl` in C |
+| scene     | `ReversePort/Scenes/<dir>/<base>.scene.json`                             |
+| resource  | `assets/data/<dir>/<base>.<ext>`                                         |
+| asset     | `assets/<dir>/<basename>` (original filename kept)                       |
+| config    | `ReversePort/Notes/<basename>.md`                                        |
+| animation | `ReversePort/Notes/<basename>.md`                                        |
 
 `namingFor()` gains a rust branch returning
 `{ module, rule: "files and modules snake_case, types PascalCase, functions snake_case, constants SCREAMING_SNAKE", file }`.
